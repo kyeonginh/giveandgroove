@@ -151,6 +151,7 @@ def check_pages(browser, base, password):
     admin = open_page("admin", "admin")
     admin.locator("#reset-event").click()
     screen = open_page("screen", "display")
+    wall = screen.frame_locator("#wall")
     donation = open_page("staff/donation", "staff")
     payment = open_page("staff/payment", "staff")
     expect(admin.locator("#health")).to_contain_text("송출 중", timeout=30000)
@@ -161,18 +162,41 @@ def check_pages(browser, base, password):
     phone = open_page("join")
     other_tab = phone.context.new_page()
     other_tab.goto(phone.url)
-    for page in (phone, other_tab):
-        expect(page.locator("#enter")).to_be_enabled()
-    for page in (phone, other_tab):
-        page.evaluate("document.getElementById('enter').click()")
-    expect(phone.locator("#result")).not_to_have_text("")
+    phone.bring_to_front()
+    wall.locator("#town").evaluate("""el => {
+        const brush = el.getContext('2d');
+        const draw = brush.fillText.bind(brush);
+        brush.fillText = (text, ...args) => {
+          if (/^[A-Z][0-9]{2}$/.test(text)) el.dataset.arrival = text;
+          draw(text, ...args);
+        };
+    }""")
+    phone.get_by_role("button", name="Spin", exact=True).click()
+    expect(phone.locator("#place")).to_be_hidden()
+    expect(phone.locator("#place")).to_be_visible(timeout=10000)
+    previous = phone.locator("#result").inner_text()
+    phone.locator("#reroll").click()
+    expect(phone.locator("#place")).to_be_visible(timeout=10000)
+    expect(phone.locator("#result")).not_to_have_text(previous)
     result = phone.locator("#result").inner_text()
-    expect(other_tab.locator("#result")).to_have_text(result)
+    expect(admin.locator("#guests")).to_have_text("0명")
+    expect(wall.locator("#guests-value")).to_have_text("0명")
+    for page in (phone, other_tab):
+        page.reload()
+        expect(page.locator("#result")).to_have_text(result)
+        expect(page.locator("#place")).to_be_enabled()
+    for page in (phone, other_tab):
+        page.evaluate("document.getElementById('place').click()")
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "done")
+    mark = phone.locator("#result").inner_text()
+    expect(phone.locator("#instruction")).to_contain_text(result)
+    expect(other_tab.locator("#result")).to_have_text(mark)
+    expect(wall.locator("#town")).to_have_attribute("data-arrival", mark.split()[-1])
     phone.reload()
-    expect(phone.locator("#result")).to_have_text(result)
-    expect(phone.locator("#enter")).to_be_hidden()
+    expect(phone.locator("#result")).to_have_text(mark)
+    for selector in ("#enter", "#reroll", "#place"):
+        expect(phone.locator(selector)).to_be_hidden()
     expect(admin.locator("#guests")).to_have_text("1명")
-    wall = screen.frame_locator("#wall")
     expect(wall.locator("#guests-value")).to_have_text("1명")
     donation.locator("#add").click()
     payment.locator("#add").click()
@@ -193,7 +217,9 @@ def check_pages(browser, base, password):
     admin.locator("#reset-event").click()
     expect(phone.locator("#enter")).to_be_enabled()
     expect(admin.locator("#sales")).to_have_text("0건")
+    phone.emulate_media(reduced_motion="reduce")
     phone.locator("#enter").click()
+    phone.locator("#place").click()
     expect(admin.locator("#guests")).to_have_text("1명")
     prepare = admin.locator("[data-command=prepare]")
     prepare.click()

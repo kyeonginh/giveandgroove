@@ -1,4 +1,4 @@
-"""Open the published QR landing page once. Never press Enter or write an event."""
+"""Open the published QR landing page once. Spin locally without adding a building or writing an event."""
 import re
 import shutil
 
@@ -33,4 +33,11 @@ with sync_playwright() as runner:
     print("Event closed:", closed)
     if page.locator("#status").text_content() or not (closed or page.locator("#enter").is_enabled()):
         raise RuntimeError("Guest page did not open cleanly")
+    if not closed:
+        page.locator("#enter").click()
+        page.wait_for_selector('#content[data-phase="ready"] #place', timeout=12000)
+        assert page.locator("#reroll").is_visible()
+        page.wait_for_function("""() => performance.getEntriesByType('resource')
+            .some(entry => entry.name.includes('/join/tiles/') && entry.responseEnd)""")
+        print("Spin and placement controls ready. No event written.")
     browser.close()

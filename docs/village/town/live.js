@@ -1,3 +1,4 @@
+import {arrivalDuration,arrivalHeight,drawArrival} from './arrival.js';
 import {preparedEnding} from './prepared-ending.js?v=3';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
@@ -26,6 +27,7 @@ const starStudy = studyCue(new URLSearchParams(location.search).get('star'));
 const projection=new URLSearchParams(location.search).has('wall');
 const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : villageHistory();
 let actual,wallKey,layoutRevision=0;
+let arrivalMarks=[],highlightUntil=-Infinity;
 if(projection){
   document.body.classList.add('projection');
   stage.classList.add('expanded');
@@ -127,10 +129,10 @@ function change(key, value, play = false) {
   }
   if (key === 'guests') {
     arrivals.length = value;
-    // Give the phone time to reveal its pick before it lands on the wall.
+    // The phone has already confirmed the selected building.
     const last=arrivals[old-1]??-Infinity;
     const gap=last-now>2000?30:150;
-    const first=Math.max(now+(play?1150:0),last+gap);
+    const first=Math.max(now,last+gap);
     for (let i=old; i<value; i++) arrivals[i] = projection ? first+(i-old)*gap : now+Math.min(260,(i-old)*18);
   }
   if (key === 'gifts') {
@@ -399,7 +401,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   ctx.drawImage(view?orbitGround(settledScene.ground,depth):settledScene.ground,0,0);
   const guestCount = state.guests;
   let settled = guestCount;
-  while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+500) settled--;
+  while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+(projection?640:500)) settled--;
   drawBedFaces(ctx,bed.floor,route,depth);
   const giftGlow=film?0:giftLightAt(t);
   const spill=film?shot.plazaLight*(1-shot.flight):.4*giftGlow;
@@ -432,6 +434,7 @@ function paint(t,ms=filmTime(t),capture=false) {
     const depth=b=>-(view.point(b.p)[1])+b.depth+b.p[1];
     drawOrder.sort((a,b)=>depth(b)-depth(a));
   }else if(actors.length)drawOrder.sort((a,b)=>b.depth-a.depth);
+  const highlights=[];
   for(const b of drawOrder) {
     if(b.kind==='resident'){
       const resident=view?{...b.resident,p:view.point(b.p)}:b.resident;
@@ -464,18 +467,26 @@ function paint(t,ms=filmTime(t),capture=false) {
       continue;
     }
     if(b.index>=guestCount) continue;
+    const age=t-arrivals[b.index];
+    const mark=!film && arrivalMarks[b.index];
+    if(mark && age>=0 && age<arrivalDuration)highlights.push([b.p,mark,age]);
     let progress = 1;
     if (!motion.matches && !film && arrivals[b.index]!==undefined) progress = clamp((t-arrivals[b.index])/500);
     if(!progress)continue;
     const [x,y]=b.p;
     ctx.save();
     if(view){const [px,py]=view.point(b.p);ctx.translate(px-x,py-y);}
-    const drop=town.drop*(1-ease(progress));
+    const drop=mark && !motion.matches && age<640?arrivalHeight(age,y):town.drop*(1-ease(progress));
     ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15*b.scale,6*b.scale,0,0,Math.PI*2);ctx.fill();
     const scale=b.scale??1;
     const params=[(b.src%town.columns)*tile,Math.floor(b.src/town.columns)*tile,tile,tile,x-tile*scale/2,y-67*scale-drop,tile*scale,tile*scale];
+    if(mark && age<arrivalDuration){
+      const gain=motion.matches?1.4:1+Math.max(0,1-age/arrivalDuration)*(.9+.3*Math.cos(age/155));
+      ctx.filter='brightness('+gain+')';
+    }
     ctx.drawImage(settledScene.buildings,...params);
+    if(mark && age<arrivalDuration)ctx.filter='none';
     buildingLights(ctx,settledScene['shop-light'],b,params,sales,drop);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
@@ -490,6 +501,7 @@ function paint(t,ms=filmTime(t),capture=false) {
     drawGiftStar(ctx,town,images['brass-topper'],t-giftStarAt,motion.matches);
   }
   shadeVillage(ctx,shot,shadeMask,outerMask);
+  for(const [p,mark,age] of highlights)drawArrival(ctx,p,mark,age,motion.matches);
   drawSky(ctx,shot,W,H);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
   drawStarKindling(ctx,shot);
@@ -583,7 +595,7 @@ function schedule(){if(town && !frame && !prepared.busy)frame=requestAnimationFr
 function tick(t){
   frame=0;
   if(prepared.busy)return;
-  const moving=playing || !film && !motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880);
+  const moving=playing || (!film && t<highlightUntil) || !film && !motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880);
   const lighting=!film && (t<burstStart+5510 || t<giftStarAt+giftStarDuration);
   const walking=!film && !motion.matches && state.sales>=50;
   if(dirty || moving || lighting || (walking && t-lastWalkFrame>=45)){
@@ -815,7 +827,7 @@ async function start(){
   if(projection){
     const {assignPlots,wallPlayer}=await import('./wall.js');
     let layoutKey;
-    return wallPlayer((totals,picks,first,event,round)=>{
+    return wallPlayer((totals,picks,first,event,round,marks=[])=>{
       const key=JSON.stringify([round,totals,picks]);
       if(key===wallKey)return;
       prepared.invalidate('집계가 바뀌었어요. 영상을 다시 준비해 주세요.');
@@ -833,10 +845,15 @@ async function start(){
       if(first){
         walks.reset();arrivals=[];lightStart=burstStart=giftStarAt=-Infinity;
       }
-      change('guests',picks.length,!first && event?.action==='join');
+      arrivalMarks=marks;
+      change('guests',picks.length);
       change('sales',Math.min(totals.sales,purchaseLimit));
       change('gifts',totals.gifts,!first && event?.action==='add' && event.field==='gifts');
-      if(first || (event?.action==='set' && event.field==='guests'))arrivals=[];
+      if(first || (event?.action==='set' && event.field==='guests')){
+        arrivals=[];highlightUntil=-Infinity;
+      }else if(event?.action==='join' && arrivals.length){
+        highlightUntil=(arrivals.at(-1)??-Infinity)+arrivalDuration;
+      }
       if(first || (event?.action==='set' && event.field==='sales')){
         lightStart=-Infinity;
         walks.setSales(state.sales,performance.now()+walkOffset);

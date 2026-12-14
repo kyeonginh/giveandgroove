@@ -4,6 +4,8 @@ import {initializeAuth, signInAnonymously, connectAuthEmulator,
 import {getDatabase, ref, push, set, onValue, serverTimestamp, update, connectDatabaseEmulator} from 'firebase/database';
 import {operatorLogin, teamManagement} from './accounts.js';
 import QRCode from 'qrcode';
+import {createReel,title} from './reel.js';
+import {arrivalMark} from '../docs/village/town/arrival.js';
 import {venues} from '../docs/village/town/admissions.js';
 import {fields, units, summarize} from './round.js';
 
@@ -112,52 +114,92 @@ async function start(){
 }
 
 function setupEntry(user) {
-  const enter=el('enter'),canvas=el('venue'),ctx=canvas.getContext('2d');
-  const images=['buildings','shop-details'].map(name=>{
-    const image=new Image();
-    image.src='village/town/layers/'+name+'.webp';
-    return image;
-  });
-  ctx.imageSmoothingQuality='high';
-  let loaded=false,rolling=false,pending=false;
-  const randomPick=()=>Math.floor(Math.random()*venues.length);
-  const opening=randomPick();
-  function show(pick){
-    const {src}=venues[pick];
-    ctx.clearRect(0,0,192,192);
-    for(const image of images)ctx.drawImage(image,src%20*96,Math.floor(src/20)*96,96,96,-20,-50,232,232);
-  }
-  render=()=>{
-    const entry=summary?.entry;
-    // An onValue callback can include an optimistic write before the server confirms it.
-    const complete=entry && !rolling && !pending;
-    enter.hidden=Boolean(complete);
-    enter.disabled=!loaded || !canWrite() || !summary || pending || rolling || Boolean(entry);
-    if(loaded && !rolling)show(complete?entry.pick:opening);
-    el('result').textContent=complete ? venues[entry.pick].name : '';
-    let message='마을 화면 앞에서 입장하기를 눌러 주세요.<br><small>Tap Enter in front of the village screen.</small>';
-    if(complete)message='입장 완료! 마을에서 내 건물을 찾아보세요.<br><small>Welcome! Find your building in the village.</small>';
-    else if(rolling || pending)message='내 건물을 뽑고 있어요…<br><small>Finding your building…</small>';
-    else if(control?.closed)message='입장이 마감됐어요.<br><small>Entry is closed.</small>';
-    el('instruction').innerHTML=message;
-  };
-  Promise.all(images.map(image=>image.decode())).then(()=>{loaded=true;render();}).catch(error=>fail(error,'이미지'));
-  enter.onclick=async()=>{
-    if(enter.disabled)return;
-    const target=path(eventPath()+user.uid+'_'+control.gate);
-    pending=true;rolling=true;status('');render();
-    const spin=matchMedia('(prefers-reduced-motion: reduce)').matches?null:setInterval(()=>show(randomPick()),95);
-    const delay=new Promise(resolve=>setTimeout(resolve,1150));
+  const spin=el('enter'),again=el('reroll'),place=el('place');
+  const reel=createReel(el('venue'));
+  const storageKey='give-groove.pick.'+room;
+  let key,choice,rolling=false,pending=false,loaded=false;
+  function restore(id){
     try{
-      await set(target,{field:'guests',action:'join',value:1,pick:randomPick(),at:serverTimestamp(),owner:user.uid});
+      const saved=JSON.parse(localStorage.getItem(storageKey));
+      if(saved?.id===id && Number.isInteger(saved.pick) && venues[saved.pick])return saved.pick;
+    }catch{} // Storage may be unavailable in embedded QR browsers.
+    return null;
+  }
+
+  render=()=>{
+    const id=control && [user.uid,control.round,control.gate].join('/');
+    if(id!==key){
+      key=id;
+      reel.stop();
+      rolling=pending=false;
+      choice=restore(id);
+      status('');
+    }
+    const entry=summary?.entry;
+    if(entry && rolling){reel.stop();rolling=false;}
+    const complete=entry && !pending;
+    const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':'start';
+    const locked=!loaded || !summary || !canWrite() || rolling || pending || Boolean(entry);
+    el('content').dataset.phase=phase;
+    spin.hidden=phase!=='start' && !rolling;
+    place.hidden=phase!=='ready' && !pending;
+    again.hidden=phase!=='ready';
+    spin.disabled=again.disabled=place.disabled=locked;
+    spin.textContent=rolling?'Spinning…':'Spin';
+    place.textContent=pending?'Adding…':'Add to Village';
+    if(loaded && !rolling)reel.show(entry?.pick??choice??undefined);
+
+    let heading='',message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
+    if(complete){
+      heading='✦ '+arrivalMark(user.uid+'_'+control.gate);
+      message=title(entry.pick)+' · Added to the village';
+      hint='마을 화면에서 같은 표시를 찾아보세요.';
+    }else if(pending){
+      heading=title(choice);
+      message='Look up at the village!';
+      hint='마을 화면을 봐 주세요.';
+    }else if(control?.closed){
+      message='Entry is closed.';
+      hint='입장이 마감됐어요.';
+    }else if(rolling){
+      message='Finding your building…';
+      hint='어떤 건물이 나올까요?';
+    }else if(choice!=null){
+      heading=title(choice);
+      message='Add it to the village or spin again.';
+      hint='마을에 넣은 뒤에는 바꿀 수 없어요.';
+    }
+    el('result').textContent=heading;
+    el('instruction').textContent=message;
+    el('hint').textContent=hint;
+  };
+  reel.ready.then(()=>{loaded=true;render();}).catch(error=>fail(error,'이미지'));
+  spin.onclick=again.onclick=()=>{
+    if(spin.disabled)return;
+    rolling=true;
+    status('');
+    render();
+    reel.spin(pick=>{
+      choice=pick;
+      rolling=false;
+      try{localStorage.setItem(storageKey,JSON.stringify({id:key,pick}));}catch{}
+      render();
+    });
+  };
+  place.onclick=async()=>{
+    if(place.disabled || place.hidden || choice==null)return;
+    const target=path(eventPath()+user.uid+'_'+control.gate);
+    const submitted=key;
+    pending=true;
+    status('');
+    render();
+    try{
+      await set(target,{field:'guests',action:'join',value:1,pick:choice,at:serverTimestamp(),owner:user.uid});
     }catch(error){
-      // The other tab may have won the one allowed write.
       const existing=await once(target).catch(()=>null);
-      if(!existing)fail(error);
+      if(!existing && key===submitted)fail(error);
     }finally{
-      pending=false;
-      await delay;
-      clearInterval(spin);rolling=false;render();
+      if(key===submitted){pending=false;render();}
     }
   };
 }
@@ -319,7 +361,7 @@ function setupScreen(){
   render=()=>{
     if(!wall || !summary || applied===summary)return;
     const first=previousRound!==control.round;
-    wall.sync(summary.totals,summary.picks,first,summary.events.at(-1),control.round);
+    wall.sync(summary.totals,summary.picks,first,summary.events.at(-1),control.round,summary.marks);
     previousRound=control.round;
     applied=summary;
     requestAnimationFrame(report);
