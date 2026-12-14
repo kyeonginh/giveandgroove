@@ -40,6 +40,7 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
       opened=false;
       if(persist)try{opened=localStorage.getItem(welcomeKey)===key;}catch{}
       reel.stop();
+      el('lift').querySelector('.pop-away')?.remove();
       content.classList.remove('launch');
       rolling=pending=false;
       receipt=readPick();
@@ -47,7 +48,7 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
         receipt=null;
         try{localStorage.removeItem(storageKey);}catch{}
       }
-      choice=receipt?.pick??null;
+      choice=opened?receipt?.pick??null:null;
       status('');
     }
     const cached=!summary && receipt?.done;
@@ -107,11 +108,30 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
   power.onclick=()=>{
     if(power.disabled || power.hidden)return;
     // Power is local. Only lifting the chosen building records an entry.
+    el('lift').querySelector('.pop-away')?.remove();
     opened=!opened;
     if(!opened){
       clearTimeout(lightingTimer);
       lightingTimer=null;
-      if(rolling){reel.stop();rolling=false;}
+      if(rolling || choice!=null){
+        const canvas=el('venue');
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          // Animate a snapshot so clearing the reel never races the next spin.
+          const copy=canvas.cloneNode(false);
+          copy.removeAttribute('id');
+          copy.className='pop-away';
+          copy.getContext('2d').drawImage(canvas,0,0);
+          copy.onanimationend=copy.onanimationcancel=()=>copy.remove();
+          el('lift').append(copy);
+        }
+        reel.stop();
+        rolling=false;
+        choice=null;
+        if(receipt && !receipt.done){
+          receipt=null;
+          if(persist)try{localStorage.removeItem(storageKey);}catch{}
+        }
+      }
     }
     reel.switchPower(opened);
     if(persist)try{

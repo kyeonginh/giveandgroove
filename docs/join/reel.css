@@ -70,7 +70,7 @@ body.reel[data-page] {
   position:absolute;inset:5.8% 16.8% 35.3% 15.5%;overflow:hidden;
   clip-path:ellipse(50% 58% at 50% 58%);pointer-events:none;
 }
-#venue {
+#venue,.pop-away {
   position:absolute;bottom:1.8%;left:13%;width:70%;height:auto;filter:none;
 }
 [data-phase=ready] .glass,[data-phase=saving] .glass {
@@ -196,6 +196,14 @@ body.reel[data-page] {
   [data-phase=lighting] .glass {animation:lit-flakes .75s both}
   .rocker:before,.rocker:after {transition:top .13s,bottom .13s}
   [data-phase=lighting] #spin {animation:show-spin .32s .63s both}
+  .glass:has(.pop-away) {opacity:1}
+  .pop-away {transform-origin:50% 72%;animation:pop-away .24s both}
+  @keyframes pop-away {
+    0% {transform:scale(1);animation-timing-function:ease-out}
+    36% {transform:translateY(-3%) scale(1.08);animation-timing-function:ease-in}
+    75% {opacity:1}
+    100% {transform:translateY(-6%) scale(0);opacity:0}
+  }
   @keyframes ignite {
     0% {opacity:0}
     23% {opacity:1;filter:drop-shadow(0 0 2cqw #ffb232) brightness(1.6)}
