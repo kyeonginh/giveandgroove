@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 96 64" shape-rendering="crispEdges">
+  <!-- Each key occupies a 32 by 32 cell. -->
+  <style>
+    .ink{fill:#181927}.wood{fill:#713333}.red{fill:#d14439}.scarlet{fill:#ff7860}.wine{fill:#97283a}
+    .honey{fill:#d8873b}.gold{fill:#ffc764}.light{fill:#fff1bd}
+    .spruce{fill:#174346}.pine{fill:#288068}.mint{fill:#63c496}
+    .glass{fill:#224057}.blue{fill:#42829a}.ice{fill:#96dfde}.snow{fill:#fff9df}
+  </style>
+  <defs>
+    <g id="knob">
+      <path class="wood" d="M0 1h4v3H0z"/>
+      <path class="gold" d="M0 0h3v3H0z"/>
+      <path class="light" d="M0 0h2v1H0z"/>
+    </g>
+    <g id="slider">
+      <path class="ink" d="M0 0h6v5H0z"/>
+      <path class="honey" d="M0 0h6v4H0z"/>
+      <path class="gold" d="M0 0h6v3H0z"/>
+      <path class="light" d="M0 0h6v1H0z"/>
+    </g>
+    <g id="lens">
+      <path class="ink" d="M4 0h6v1h2v2h1v2h1v5h-1v2h-2v1H3v-1H1v-2H0V4h1V2h2V1h1z"/>
+      <path class="honey" d="M4 1h6v1h2v2h1v5h-1v2h-2v1H4v-1H2V9H1V4h1V3h2z"/>
+      <path class="gold" d="M4 1h6v1h2v2h1v3h-2v2H3V8H1V4h1V3h2z"/>
+      <path class="light" d="M4 1h5v1H4v1H2V2h2z"/>
+      <path class="ink" d="M5 3h5v1h1v1h1v3h-1v2H9v1H5v-1H3V8H2V5h1V4h2z"/>
+      <path class="glass" d="M5 4h4v1h1v1h1v2H9v1H5V8H4V5h1z"/>
+      <path class="blue" d="M5 4h4v1H7v2H5v1H4V5h1z"/>
+      <path class="ice" d="M5 4h2v2H5z"/>
+    </g>
+  </defs>
+  <g id="door" transform="translate(0 -1)">
+    <path class="ink" d="M12 2h8v1h3v2h2v2h2v3h1v17h1v4H3v-4h1V10h1V7h2V5h2V3h3z"/>
+    <path class="honey" d="M5 11h2V8h3V5h12v3h3v3h2v17H5z"/>
+    <path class="wood" d="M7 11h2V8h3V6h8v2h3v3h2v17H7z"/>
+    <path class="wine" d="M9 12h2V9h3V8h4v1h3v3h2v16H9z"/>
+    <path class="red" d="M9 12h2V9h3V8h4v1h2v3h1v15H9z"/>
+    <path class="scarlet" d="M9 13h1v14H9z"/>
+    <path class="wood" d="M12 12h2v-1h4v1h2v2h1v4h-2v2h-6v-1h-2v-5h1z"/>
+    <path class="pine" d="M12 12h2v-1h4v1h2v2h1v3h-2v2h-6v-2h-2v-3h1zM14 14v3h4v-3z" fill-rule="evenodd"/>
+    <path class="mint" d="M12 12h3v1h-2v2h-2v-1h1zM18 16h2v1h-2z"/>
+    <path class="gold" d="M13 10h2v1h2v-1h2v3h-2v-1h-2v1h-2z"/>
+    <use xlink:href="#knob" x="20" y="21"/>
+    <path class="glass" d="M4 11h3v1H4z"/>
+    <path fill="#c8ddd6" d="M5 10h2V8h1V6h2V4h3V3h7v1h3v2h2v2h1v2h1v3h-3v-2h-2V9h-2V8h-8v1h-2v2H8v2H5z"/>
+    <path class="snow" d="M5 9h1V7h2V6h2V4h3V3h7v1h3v2h2v2h1v2h1v1h-2V9h-3V8h-2V7h-8v1h-2v1H8v2H5z"/>
+    <path class="honey" d="M4 28h24v2H4z"/>
+    <path class="light" d="M4 28h22v1H4z"/>
+  </g>
+  <g id="tv" transform="translate(32)">
+    <path class="gold" d="M9 3h2v2h2v2h2v2h-2V7h-2V5H9zM22 3h2v2h-2v2h-2v2h-2V7h2V5h2z"/>
+    <path class="light" d="M8 2h3v2H8zM22 2h3v2h-3z"/>
+    <path class="ink" d="M4 8h24v1h2v2h1v15h-2v2h-2v2h-4v-2H9v2H5v-2H3v-2H1V11h1V9h2z"/>
+    <path class="honey" d="M6 27h2v2H6zM24 27h2v2h-2z"/>
+    <path class="wine" d="M4 9h24v1h1v1h1v14h-2v2H4v-1H3v-2H2V11h2z"/>
+    <path class="red" d="M4 9h23v1h1v14H3V10h1z"/>
+    <path class="scarlet" d="M4 9h22v1H4v1H3v11H2V11h1v-1h1z"/>
+    <path class="gold" d="M6 11h14v1h2v11h-2v1H6v-1H4V12h2z"/>
+    <path class="ink" d="M7 12h12v1h2v9h-2v1H7v-1H5v-9h2z"/>
+    <path class="glass" d="M7 13h12v1h1v7h-2v1H8v-1H6v-7h1z"/>
+    <path class="blue" d="M8 13h10v1H9v1H8v4H6v-4h1v-1h1z"/>
+    <path class="ice" d="M9 14h3v1h-2v2H8v-2h1z"/>
+    <use xlink:href="#knob" x="24" y="12"/>
+    <use xlink:href="#knob" x="24" y="17"/>
+    <path class="wood" d="M24 22h4v1h-4z"/>
+  </g>
+  <g id="mixer" transform="translate(64 1)">
+    <path class="ink" d="M5 5h22v2h2v19h-2v2H5v-2H3V7h2z"/>
+    <path class="spruce" d="M5 6h22v2h1v17h-2v2H6v-2H4V8h1z"/>
+    <path class="pine" d="M5 6h21v1h1v16H5z"/>
+    <path class="mint" d="M6 6h20v1H6v1H5v13H4V8h1V7h1z"/>
+    <path class="spruce" d="M8 9h2v12H8zM15 9h2v12h-2zM22 9h2v12h-2z"/>
+    <use xlink:href="#slider" x="6" y="15"/>
+    <use xlink:href="#slider" x="13" y="10"/>
+    <use xlink:href="#slider" x="20" y="13"/>
+    <path class="red" d="M13 11h6v2h-6z"/>
+    <path class="gold" d="M6 24h19v1H6z"/>
+  </g>
+  <g id="gift" transform="translate(0 33)">
+    <path class="ink" d="M4 10h3V6h1V4h6v2h4V4h6v2h1v4h4v7h-2v11H5V17H3v-7z"/>
+    <path class="honey" d="M8 6h5v1h2v2h2V7h2V6h5v5H8z"/>
+    <path class="gold" d="M8 6h1V5h4v1h2v2h2V6h2V5h4v1h1v4h-3V7h-2v3h-6V7h-2v3H8z"/>
+    <path class="light" d="M9 5h4v1h-3v2H8V6h1zM19 5h4v1h-4zM15 8h2v2h-2z"/>
+    <path class="wine" d="M6 15h20v12H6z"/>
+    <path class="red" d="M6 18h17v8H6zM4 11h24v5H4z"/>
+    <path class="scarlet" d="M4 11h23v1H5v3H4zM6 18h1v7H6z"/>
+    <path class="wine" d="M25 12h3v4h-3zM4 15h21v1H4z"/>
+    <path class="wood" d="M14 11h5v16h-5z"/>
+    <path class="honey" d="M13 11h5v5h-5zM13 17h5v10h-5z"/>
+    <path class="gold" d="M13 11h4v4h-4zM13 18h4v8h-4z"/>
+    <path class="light" d="M13 11h4v1h-4zM13 18h1v7h-1z"/>
+  </g>
+  <g id="wallet" transform="translate(32 34)">
+    <path class="ink" d="M4 10h1V7h2V5h5v1h2V4h12v7h3v6h1v7h-1v3H4v-1H2V11h2z"/>
+    <path class="spruce" d="M5 10h22v6H3v-4h1v-1h1z"/>
+    <path class="honey" d="M8 6h4v1h2v6H6V8h2z"/>
+    <path class="gold" d="M8 6h3v1h1v5H6V8h2z"/>
+    <path class="light" d="M8 7h2v1H8v2H7V8h1z"/>
+    <path class="ink" d="M12 6h2V5h10v8H12z"/>
+    <path class="light" d="M13 7h1V6h5V5h6v8H13z"/>
+    <path class="glass" d="M13 9h5V8h5V7h2v2h-2v1h-5v1h-5z"/>
+    <path class="mint" d="M4 11h1v2h21v-1h1v3H3v-3h1z"/>
+    <path class="pine" d="M3 15h25v11H4v-1H3z"/>
+    <path class="spruce" d="M26 15h2v11H5v-1h20v-1h1z"/>
+    <path class="ink" d="M20 17h9v6h-9v-1h-1v-4h1z"/>
+    <path class="honey" d="M21 18h8v4h-8z"/>
+    <path class="gold" d="M20 18h9v3h-9z"/>
+    <path class="wood" d="M22 19h2v2h-2z"/>
+    <path class="mint" d="M4 16h1v7H4z"/>
+  </g>
+  <g id="binoculars" transform="translate(64 33)">
+    <path class="ink" d="M3 18v-4h1v-4h2V6h8v4h4V6h8v4h2v4h1v4h-2v4H5v-4z"/>
+    <path class="red" d="M7 9h6v9H4v-4h1v-3h2zM19 9h6v2h2v3h1v4h-9z"/>
+    <path class="wine" d="M11 10h2v8h-2zM25 11h2v3h1v4h-2v-4h-1z"/>
+    <path class="scarlet" d="M7 10h2v2H7v3H5v-3h2zM20 10h2v4h-2z"/>
+    <path class="honey" d="M7 7h6v2H7zM19 7h6v2h-6zM14 12h4v6h-4z"/>
+    <path class="gold" d="M7 7h4v2H7zM19 7h4v2h-4zM14 12h4v3h-4z"/>
+    <use xlink:href="#lens" x="1" y="15"/>
+    <use xlink:href="#lens" x="17" y="15"/>
+  </g>
+</svg>
