@@ -1,11 +1,12 @@
 import {createReel} from './reel.js';
 import {venues} from '../docs/village/town/admissions.js';
 
-const el=id=>document.getElementById(id);
+
 
 // Both the real phone and preview use the same controls. Only the live caller
 // supplies persistence and a Firebase write.
-export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false}) {
+export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,root=document}) {
+  const el=id=>root.getElementById(id);
   const power=el('enter'),spin=el('spin');
   const reel=createReel(el('venue'),spin,place);
   const storageKey='give-groove.pick.live';

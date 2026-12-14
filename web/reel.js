@@ -31,8 +31,7 @@ function labelVenue(node,pick){
 const random=()=>Math.floor(Math.random()*venues.length);
 const delays=[65,55,55,55,55,55,55,55,55,55,60,65,70,80,95,115,140,180,235,315,445,645];
 
-function clicks(){
-  const button=document.getElementById('sound');
+function clicks(button){
   const Context=window.AudioContext || window.webkitAudioContext;
   let audio;
   button.hidden=!Context;
@@ -194,7 +193,7 @@ function buildingLift(glass,reduced,place){
 }
 
 export function createReel(canvas,button,place){
-  const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks();
+  const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks(canvas.ownerDocument.getElementById('sound'));
   const strip=new Image();
   strip.src='join/venues.webp?v=2';
   let bases;
@@ -206,7 +205,7 @@ export function createReel(canvas,button,place){
   let frame,timer,current,labelled,preparing;
   const tiles=new Map();
   ctx.imageSmoothingQuality='high';
-  const label=document.getElementById('result');
+  const label=canvas.ownerDocument.getElementById('result');
   function caption(pick){
     if(pick===labelled)return;
     labelled=pick;

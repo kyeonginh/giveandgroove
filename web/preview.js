@@ -6,19 +6,19 @@ import {fields,units,summarize} from './round.js';
 const el=id=>document.getElementById(id);
 const limits={guests:400,sales:300,gifts:150};
 
-function setupPhone(){
-  const session=window.parent.previewSession;
-  if(!session || session.phone.contentWindow!==window){
-    location.replace(new URL('preview/',document.baseURI));
-    return;
-  }
+function setupPhone(session,root){
+  const status=root.getElementById('status');
   session.render=setupEntry({
-    uid:'visitor',state:()=>session,canWrite:()=>!session.phone.inert,
-    status:message=>{el('status').textContent=message;},
-    fail:()=>{el('status').textContent='이미지를 불러오지 못했어요. 새로고침해 주세요.';},
+    root,uid:'visitor',state:()=>session,canWrite:()=>!session.phone.inert,
+    status:message=>{status.textContent=message;},
+    fail:()=>{
+      status.textContent='건물 이미지를 불러오지 못했어요.';
+      const retry=root.getElementById('retry');
+      retry.hidden=false;
+      retry.onclick=()=>root.location.reload();
+    },
     submit:session.submit
   });
-  if(el('enter').dataset.queued)el('enter').click();
 }
 
 // Only this tab and its own phone share the sample log. Neither frame starts Firebase.
@@ -31,7 +31,7 @@ function setupStudio(){
   fitPhone.observe(phone.parentElement);
   const screen=id=>display.contentDocument.getElementById(id);
   let wall,records=[],totals,lastStatus;
-  const session=window.previewSession={
+  const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){
       if(phone.inert || session.summary.entry)return false;
@@ -146,7 +146,10 @@ function setupStudio(){
   document.querySelector('main').hidden=false;
   display.src='village/town/?wall=1&preview=1';
   // Browser history can restore a previous menu navigation inside the phone.
-  const entryURL=new URL('enter/?preview=1&v=5',document.baseURI).href;
+  const entryURL=new URL('enter/?preview=1&v=6',document.baseURI).href;
+  phone.addEventListener('entry-ready',()=>{
+    setupPhone(session,phone.contentDocument);
+  });
   phone.onload=()=>{
     if(phone.contentDocument?.querySelector('body.home')){
       session.render=null;
@@ -156,7 +159,4 @@ function setupStudio(){
   phone.src=entryURL;
 }
 
-if(acceptEventLink()){
-  if(document.body.dataset.page==='join')setupPhone();
-  else setupStudio();
-}
+if(acceptEventLink())setupStudio();
