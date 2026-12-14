@@ -57,3 +57,12 @@ main:has(.watching-film) #prepare-ending{display:none}
 
 .projection{overflow:hidden;background:#090e16}
 .projection main>:not(#stage),.projection #stage #collapse{display:none}
+#flights{position:absolute;inset:0;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto;overflow:hidden;pointer-events:none}
+#flights .arrival-trail{
+  position:absolute;inset:0;
+  --streak:linear-gradient(#ffc66800,#ffdfa5bd);
+  background:var(--streak) 45% 0/1% 38% no-repeat,
+    var(--streak) 50% 0/1% 38% no-repeat,
+    var(--streak) 55% 0/1% 38% no-repeat,
+    radial-gradient(closest-side at 50% 41%,#ffce7370,transparent 50%);
+}

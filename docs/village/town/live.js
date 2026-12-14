@@ -1,4 +1,4 @@
-import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,drawFlying} from './arrival.js?v=3';
+import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
 import {preparedEnding} from './prepared-ending.js?v=7';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
@@ -47,8 +47,32 @@ function resizeProjection(){
 }
 let actual,wallKey,wallScene,layoutRevision=0;
 let qrJoins=[],highlightUntil=-Infinity;
-const reelStrip=new Image();
-if(projection && !encoder)reelStrip.src='../../join/venues.webp?v=4';
+const flights=new Map();
+const flightLayer=byId('flights');
+function cancelFlights(){
+  for(const effect of flights.values())effect.cancel();
+  flights.clear();
+  flightLayer.replaceChildren();
+}
+function queueFlight(index){
+  const b={...town.buildings[index],index};
+  ctx.save();
+  frameCamera(ctx,endingShot(0,town,false,route),W,H);
+  const m=ctx.getTransform();
+  ctx.restore();
+  const scale=canvas.width/W;
+  const p=m.transformPoint({x:b.p[0],y:b.p[1]});
+  const paintTile=brush=>{
+    brush.translate(-b.p[0],-b.p[1]);
+    drawShop(brush,b,settledFrames(clamp(state.gifts/150)),state.sales,0);
+  };
+  const effect=animateArrival(flightLayer,arrivals[index],[p.x/scale,p.y/scale],m.a/scale,
+    qrJoins[index]?0:town.drop,paintTile,()=>{
+    effect.landed=true;
+    dirty=true;schedule();
+  });
+  flights.set(index,effect);
+}
 if(projection){
   document.body.classList.add('projection');
   stage.classList.add('expanded');
@@ -411,6 +435,17 @@ function orbitGround(ground,depth){
   c.globalCompositeOperation='source-in';c.drawImage(ground,(142-x)*scale,(71-y)*scale);
   brush.drawImage(patch,x*scale,y*scale);cleanDepth=depth;return cleanGround;
 }
+// A flying shop and its permanent plot use the same atlas cell, pivot, snow and lights.
+function drawShop(brush,b,scene,sales,drop,gain=1){
+  const [x,y]=b.p, scale=b.scale??1, tile=town.tile;
+  const params=[(b.src%town.columns)*tile,Math.floor(b.src/town.columns)*tile,tile,tile,
+    x-tile*scale/2,y-67*scale-drop,tile*scale,tile*scale];
+  if(gain!==1)brush.filter='brightness('+gain+')';
+  if(detail)brush.drawImage(scene.buildings,b.pick%10*256,Math.floor(b.pick/10)*256,256,256,...params.slice(4));
+  else brush.drawImage(scene.buildings,...params);
+  if(gain!==1)brush.filter='none';
+  buildingLights(brush,scene['shop-light'],b,params,sales,drop);
+}
 function paint(t,ms=filmTime(t),capture=false) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
   if(!capture){playerControls(ms);stage.classList.toggle('in-ending',film);}
@@ -464,14 +499,14 @@ function paint(t,ms=filmTime(t),capture=false) {
   drawEndingPaths(ctx,route,shot);
   ctx.restore();
   ctx.restore();
-  const tile=town.tile,plazaRoute=view?.route??route;
+  const plazaRoute=view?.route??route;
   const actors=residents.map(r=>({kind:'resident',resident:r,p:r.p,depth:-r.p[1]}));
   const drawOrder=actors.length || view?sorted.concat(actors):sorted;
   if(view){
     const depth=b=>-(view.point(b.p)[1])+b.depth+b.p[1];
     drawOrder.sort((a,b)=>depth(b)-depth(a));
   }else if(actors.length)drawOrder.sort((a,b)=>b.depth-a.depth);
-  const highlights=[],flying=[];
+  const highlights=[];
   for(const b of drawOrder) {
     if(b.kind==='resident'){
       const resident=view?{...b.resident,p:view.point(b.p)}:b.resident;
@@ -504,13 +539,15 @@ function paint(t,ms=filmTime(t),capture=false) {
       continue;
     }
     if(b.index>=guestCount) continue;
+    const effect=!film && flights.get(b.index);
+    if(effect && !effect.landed)continue;
+    if(effect?.landed){
+      effect.settle();flights.delete(b.index);
+      arrivals[b.index]=undefined;
+    }
     const age=t-arrivals[b.index];
     const joined=!film && qrJoins[b.index];
     if(joined && age>=0 && age<arrivalDuration){
-      if(!motion.matches && age<fallDuration && reelStrip.naturalWidth){
-        flying.push([b.pick,b.p,age]);
-        continue;
-      }
       highlights.push([b.p,age]);
     }
     let progress = 1;
@@ -522,17 +559,8 @@ function paint(t,ms=filmTime(t),capture=false) {
     const drop=joined && !motion.matches && age<settleDuration?arrivalHeight(age,y):town.drop*(1-ease(progress));
     ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15*b.scale,6*b.scale,0,0,Math.PI*2);ctx.fill();
-    const scale=b.scale??1;
-    const params=[(b.src%town.columns)*tile,Math.floor(b.src/town.columns)*tile,tile,tile,x-tile*scale/2,y-67*scale-drop,tile*scale,tile*scale];
-    if(joined && age<arrivalDuration){
-      const gain=1+(motion.matches?.4:1.1)*(1-impactProgress(age,motion.matches))**2;
-      ctx.filter='brightness('+gain+')';
-    }
-    // HD tiles are packed by admission ID. Light maps still use the original plot atlas.
-    if(detail)ctx.drawImage(settledScene.buildings,b.pick%10*256,Math.floor(b.pick/10)*256,256,256,...params.slice(4));
-    else ctx.drawImage(settledScene.buildings,...params);
-    if(joined && age<arrivalDuration)ctx.filter='none';
-    buildingLights(ctx,settledScene['shop-light'],b,params,sales,drop);
+    const gain=joined && age<arrivalDuration?1+(motion.matches?.4:1.1)*(1-impactProgress(age,motion.matches))**2:1;
+    drawShop(ctx,b,settledScene,sales,drop,gain);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
@@ -543,7 +571,6 @@ function paint(t,ms=filmTime(t),capture=false) {
   }
   shadeVillage(ctx,shot,shadeMask,outerMask);
   for(const [p,age] of highlights)drawArrival(ctx,p,age,motion.matches);
-  for(const [pick,p,age] of flying)drawFlying(ctx,reelStrip,pick,p,age);
   drawSky(ctx,shot,W,H);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
   drawStarKindling(ctx,shot);
@@ -673,7 +700,9 @@ function schedule(){if(!encoder && town && !frame && !prepared.busy)frame=reques
 function tick(t){
   frame=0;
   if(prepared.busy)return;
-  const moving=playing || (!film && t<highlightUntil) || !film && !motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880);
+  const last=state.guests-1;
+  const falling=!flights.has(last) && t<(arrivals[last]??-Infinity)+530;
+  const moving=playing || (!film && (t<highlightUntil || (!motion.matches && (falling || t<lightStart+880))));
   const lighting=!film && t<burstStart+stormDuration;
   const walking=!film && !motion.matches && state.sales>=50;
   if(dirty || moving || lighting || (walking && t-lastWalkFrame>=45)){
@@ -732,7 +761,10 @@ stage.addEventListener('click',e=>{
 byId('expand').onclick=()=>expanded(true);
 byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
-motion.addEventListener('change',()=>{prepared.invalidate('모션 설정이 바뀌었어요. 영상을 다시 준비해 주세요.');dirty=true;schedule();});
+motion.addEventListener('change',()=>{
+  cancelFlights();arrivals=[];highlightUntil=-Infinity;
+  prepared.invalidate('모션 설정이 바뀌었어요. 영상을 다시 준비해 주세요.');dirty=true;schedule();
+});
 byId('reset').onclick=()=>{
   byId("gifts").max = 150;
   prepared.invalidate('현재 수치로 영상을 준비할 수 있어요.');
@@ -936,6 +968,8 @@ async function start(){
       const key=JSON.stringify([round,totals,picks]);
       if(key===wallKey)return;
       prepared.invalidate('현재 집계로 영상을 준비할 수 있어요.');
+      const resetLayout=first || (event?.field==='guests' && event.action==='set') ||
+        wallScene?.picks.some((pick,i)=>pick!==picks[i]);
       wallScene={totals,picks,round};
       wallKey=key;
       actual=totals;
@@ -952,7 +986,9 @@ async function start(){
         walks.reset();arrivals=[];lightStart=burstStart=stormStart=giftStarAt=-Infinity;
       }
       qrJoins=joins;
-      const added=picks.length>state.guests;
+      const prior=state.guests;
+      const previousSales=state.sales,previousGifts=state.gifts;
+      const added=picks.length>prior;
       change('guests',picks.length);
       change('sales',Math.min(totals.sales,purchaseLimit));
       const donated=!first && event?.action==='add' && event.field==='gifts' && event.value>0;
@@ -962,10 +998,17 @@ async function start(){
         stormStart=performance.now();
       }
       change('gifts',Math.min(totals.gifts,150),donated);
-      if(first || (event?.action==='set' && event.field==='guests')){
-        arrivals=[];highlightUntil=-Infinity;
-      }else if(added && event?.action==='join' && arrivals.length){
-        highlightUntil=(arrivals.at(-1)??-Infinity)+arrivalDuration;
+      if(resetLayout){
+        cancelFlights();arrivals=[];highlightUntil=-Infinity;
+      }else{
+        if(previousSales!==state.sales || previousGifts!==state.gifts){
+          for(const effect of flights.values())effect.refresh();
+        }
+        if(added && arrivals.length){
+          if(!motion.matches && flightLayer.animate && !encoder){
+            for(let i=prior;i<picks.length;i++)queueFlight(i);
+          }else if(event?.action==='join')highlightUntil=(arrivals.at(-1)??-Infinity)+arrivalDuration;
+        }
       }
       if(first || (event?.action==='set' && event.field==='sales')){
         lightStart=-Infinity;

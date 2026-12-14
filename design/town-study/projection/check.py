@@ -5,6 +5,33 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 
+def check_arrival(page):
+    # Follow a rotated shop through the fall and the permanent paint, including snow.
+    page.evaluate("""async () => {
+      const player = await window.villageWall;
+      const sync = (picks, first) => player.sync({guests:picks.length,sales:0,gifts:120},
+        picks,first,first?null:{action:'join',field:'guests',value:1},'arrival',[true]);
+      sync([],true);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const proto=CanvasRenderingContext2D.prototype, draw=proto.drawImage;
+      let tile;
+      window.landed=false;
+      proto.drawImage=function(image,...args){
+        if(args.length===8 && [96,256].includes(args[2])){
+          if(this.canvas.closest('#flights') && !tile)tile={image,args};
+          if(this.canvas.id==='town' && tile?.image===image){
+            window.landed=args.every((v,i)=>v===tile.args[i]);
+            proto.drawImage=draw;
+          }
+        }
+        return draw.call(this,image,...args);
+      };
+      sync([17],false);
+      if(!tile)throw Error('No flying village tile');
+    }""")
+    page.wait_for_function("window.landed && !document.querySelector('#flights').childElementCount", timeout=15000)
+
+
 def check(url):
     with sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'))
@@ -16,6 +43,7 @@ def check(url):
             if mode == 'fallback':
                 page.route('**/layers/projection/**', lambda route: route.abort())
             page.goto(url + ('?wall=1&preview=1' if mode == 'preview' else '?wall=1'))
+            check_arrival(page)
             page.evaluate("""async () => {
               const player = await window.villageWall;
               const picks = Array.from({length:400}, (_,i) => i%96);

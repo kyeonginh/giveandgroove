@@ -336,12 +336,19 @@ def check_pages(browser, base, password):
     other_tab = phone.context.new_page()
     other_tab.goto(phone.url)
     phone.bring_to_front()
-    wall.locator("#town").evaluate("""el => {
-        const brush = el.getContext('2d');
-        const draw = brush.drawImage.bind(brush);
-        brush.drawImage = (image, ...args) => {
-          if (image.src?.split('?')[0].endsWith('/join/venues.webp')) el.dataset.arrival = (args[0]+args[1]*8)/args[2];
-          draw(image, ...args);
+    wall.locator("#town").evaluate("""async el => {
+        const {venues} = await import("./admissions.js");
+        // The flight sprite is painted once on an independent canvas before landing.
+        const proto = CanvasRenderingContext2D.prototype;
+        const draw = proto.drawImage;
+        proto.drawImage = function(image, ...args) {
+          if (this.canvas.closest('#flights') && args.length === 8 && [96,256].includes(args[2])) {
+            const hd = args[2] === 256;
+            const cell = (args[0]+args[1]*(hd ? 10 : 20))/args[2];
+            el.dataset.arrival = hd ? cell : venues.findIndex(v => v.src === cell);
+            proto.drawImage = draw;
+          }
+          return draw.call(this, image, ...args);
         };
     }""")
     phone.locator("#result").evaluate("""el => {
