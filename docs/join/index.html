@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="../">
-<meta name="theme-color" content="#0c2221">
+<meta name="theme-color" content="#131321">
 <title>Join the village · Give &amp; Groove</title>
 <link rel="icon" href="village/town/layers/brass-topper.webp">
 <link rel="preload" as="image" href="join/venues.webp">
 <link rel="stylesheet" href="event.css?v=3">
-<link rel="stylesheet" href="join/reel.css">
-<script src="config.js"></script><script type="module" src="app.js?v=4"></script>
+<link rel="stylesheet" href="join/reel.css?v=3">
+<script src="config.js"></script><script type="module" src="app.js?v=6"></script>
 </head>
 <body data-page="join" class="reel">
 <main>
+<canvas id="winter" width="200" height="260" aria-hidden="true"></canvas>
+<script type="module" src="join/winter.js"></script>
 <header>
 <img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove">
 <span id="mode"></span><span id="connection">Connecting…</span>
@@ -26,15 +28,13 @@
 <button id="retry" hidden>다시 시도 · Retry</button>
 <section id="content" hidden>
 <h1>Welcome to the village</h1>
-<div class="globe-frame" aria-hidden="true">
+<div class="globe-frame">
   <div class="glass">
-    <div class="glints"></div>
-    <canvas width="800" height="800" id="venue"></canvas>
+    <canvas aria-hidden="true" width="800" height="800" id="venue"></canvas>
   </div>
-  <div class="pedestal"><span>✦</span></div>
+  <div class="pedestal"><h2 id="result"></h2></div>
 </div>
 <div class="message" aria-live="polite">
-  <h2 id="result"></h2>
   <p id="instruction"></p>
   <small id="hint" lang="ko"></small>
 </div>

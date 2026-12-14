@@ -1,5 +1,5 @@
-import {arrivalDuration,arrivalHeight,drawArrival} from './arrival.js';
-import {preparedEnding} from './prepared-ending.js?v=3';
+import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,drawArrival,drawFlying} from './arrival.js?v=2';
+import {preparedEnding} from './prepared-ending.js?v=4';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
@@ -26,8 +26,11 @@ const controls = ['guests', 'sales', 'gifts'].map(byId);
 const starStudy = studyCue(new URLSearchParams(location.search).get('star'));
 const projection=new URLSearchParams(location.search).has('wall');
 const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : villageHistory();
-let actual,wallKey,layoutRevision=0;
-let arrivalMarks=[],highlightUntil=-Infinity;
+const encoder=projection && new URLSearchParams(location.search).has('encoder');
+let actual,wallKey,wallScene,layoutRevision=0;
+let qrJoins=[],highlightUntil=-Infinity;
+const reelStrip=new Image();
+if(projection && !encoder)reelStrip.src='../../join/venues.webp';
 if(projection){
   document.body.classList.add('projection');
   stage.classList.add('expanded');
@@ -119,7 +122,7 @@ function salesAt(t) {
 function change(key, value, play = false) {
   const now = performance.now(), old = state[key];
   if(value===old)return;
-  prepared.invalidate('수치가 바뀌었어요. 영상을 다시 준비해 주세요.');
+  if(!projection)prepared.invalidate('수치가 바뀌었어요. 영상을 다시 준비해 주세요.');
   if(film) stopEnding();
   history.record(key,value);
   if (key === 'sales') {
@@ -132,13 +135,14 @@ function change(key, value, play = false) {
     // The phone has already confirmed the selected building.
     const last=arrivals[old-1]??-Infinity;
     const gap=last-now>2000?30:150;
-    const first=Math.max(now,last+gap);
+    const first=Math.max(now+(qrJoins[old] && !motion.matches?launchDuration:0),last+gap);
     for (let i=old; i<value; i++) arrivals[i] = projection ? first+(i-old)*gap : now+Math.min(260,(i-old)*18);
   }
   if (key === 'gifts') {
     giftFrom = giftLightAt(now);
     stormFrom = stormAt(now);
     burstStart = play && value>old ? now : -Infinity;
+    stormStart=burstStart;
     if(burstStart===-Infinity)giftStarAt=-Infinity;
     else if(now>=giftStarAt+giftStarDuration)giftStarAt=now+giftSweepDuration;
   }
@@ -401,7 +405,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   ctx.drawImage(view?orbitGround(settledScene.ground,depth):settledScene.ground,0,0);
   const guestCount = state.guests;
   let settled = guestCount;
-  while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+(projection?640:500)) settled--;
+  while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+(projection?settleDuration:500)) settled--;
   drawBedFaces(ctx,bed.floor,route,depth);
   const giftGlow=film?0:giftLightAt(t);
   const spill=film?shot.plazaLight*(1-shot.flight):.4*giftGlow;
@@ -434,7 +438,7 @@ function paint(t,ms=filmTime(t),capture=false) {
     const depth=b=>-(view.point(b.p)[1])+b.depth+b.p[1];
     drawOrder.sort((a,b)=>depth(b)-depth(a));
   }else if(actors.length)drawOrder.sort((a,b)=>b.depth-a.depth);
-  const highlights=[];
+  const highlights=[],flying=[];
   for(const b of drawOrder) {
     if(b.kind==='resident'){
       const resident=view?{...b.resident,p:view.point(b.p)}:b.resident;
@@ -468,25 +472,31 @@ function paint(t,ms=filmTime(t),capture=false) {
     }
     if(b.index>=guestCount) continue;
     const age=t-arrivals[b.index];
-    const mark=!film && arrivalMarks[b.index];
-    if(mark && age>=0 && age<arrivalDuration)highlights.push([b.p,mark,age]);
+    const joined=!film && qrJoins[b.index];
+    if(joined && age>=0 && age<arrivalDuration){
+      if(!motion.matches && age<fallDuration && reelStrip.naturalWidth){
+        flying.push([b.pick,b.p,age]);
+        continue;
+      }
+      highlights.push([b.p,age]);
+    }
     let progress = 1;
     if (!motion.matches && !film && arrivals[b.index]!==undefined) progress = clamp((t-arrivals[b.index])/500);
     if(!progress)continue;
     const [x,y]=b.p;
     ctx.save();
     if(view){const [px,py]=view.point(b.p);ctx.translate(px-x,py-y);}
-    const drop=mark && !motion.matches && age<640?arrivalHeight(age,y):town.drop*(1-ease(progress));
+    const drop=joined && !motion.matches && age<settleDuration?arrivalHeight(age,y):town.drop*(1-ease(progress));
     ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
     ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15*b.scale,6*b.scale,0,0,Math.PI*2);ctx.fill();
     const scale=b.scale??1;
     const params=[(b.src%town.columns)*tile,Math.floor(b.src/town.columns)*tile,tile,tile,x-tile*scale/2,y-67*scale-drop,tile*scale,tile*scale];
-    if(mark && age<arrivalDuration){
+    if(joined && age<arrivalDuration){
       const gain=motion.matches?1.4:1+Math.max(0,1-age/arrivalDuration)*(.9+.3*Math.cos(age/155));
       ctx.filter='brightness('+gain+')';
     }
     ctx.drawImage(settledScene.buildings,...params);
-    if(mark && age<arrivalDuration)ctx.filter='none';
+    if(joined && age<arrivalDuration)ctx.filter='none';
     buildingLights(ctx,settledScene['shop-light'],b,params,sales,drop);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
@@ -501,7 +511,8 @@ function paint(t,ms=filmTime(t),capture=false) {
     drawGiftStar(ctx,town,images['brass-topper'],t-giftStarAt,motion.matches);
   }
   shadeVillage(ctx,shot,shadeMask,outerMask);
-  for(const [p,mark,age] of highlights)drawArrival(ctx,p,mark,age,motion.matches);
+  for(const [p,age] of highlights)drawArrival(ctx,p,age,motion.matches);
+  for(const [pick,p,age] of flying)drawFlying(ctx,reelStrip,pick,p,age);
   drawSky(ctx,shot,W,H);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
   drawStarKindling(ctx,shot);
@@ -533,9 +544,9 @@ function snowSheet(size,count,minRadius,maxRadius,seed){
   return weather.createPattern(sheet,'repeat');
 }
 let snowSheets;
-let stormFrom=0;
+let stormFrom=0,stormStart=-Infinity;
 function stormAt(t){
-  const age=(t-burstStart)/1000;
+  const age=(t-stormStart)/1000;
   if(!state.gifts || age>=5.8 || motion.matches)return 0;
   return (stormFrom+(1-stormFrom)*ease(age/.68))*(1-ease((age-3.1)/2.7));
 }
@@ -591,7 +602,7 @@ function snowfall(t) {
   lastWeather=Boolean(storm || drift);
   return lastWeather;
 }
-function schedule(){if(town && !frame && !prepared.busy)frame=requestAnimationFrame(tick);}
+function schedule(){if(!encoder && town && !frame && !prepared.busy)frame=requestAnimationFrame(tick);}
 function tick(t){
   frame=0;
   if(prepared.busy)return;
@@ -615,6 +626,7 @@ function compositeTown(target){
 const logos=Array.from(document.querySelectorAll('.credit-logos img'));
 const prepared=preparedEnding({
   stage,duration:filmDuration,
+  snapshot:projection && !encoder?()=>wallScene:null,
   key:()=>wallKey?JSON.stringify([version,location.search,motion.matches,wallKey]):JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
   assets:async()=>{
     const view=await prepareLane();
@@ -660,7 +672,7 @@ byId('reset').onclick=()=>{
   history.clear();walks?.reset();
   stopEnding();
   Object.assign(state,{guests:0,sales:0,gifts:0});
-  lightFrom=0;lightStart=burstStart=giftStarAt=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
+  lightFrom=0;lightStart=burstStart=stormStart=giftStarAt=-Infinity;arrivals=[];dirty=true;refreshControls();schedule();
 };
 byId('play-ending').onclick=()=>{
   if(playing || !town) return;
@@ -825,12 +837,13 @@ async function start(){
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){
-    const {assignPlots,wallPlayer}=await import('./wall.js');
+    const {assignPlots,wallPlayer}=await import('./wall.js?v=2');
     let layoutKey;
-    return wallPlayer((totals,picks,first,event,round,marks=[])=>{
+    const player=wallPlayer((totals,picks,first,event,round,joins=[],closed=false)=>{
       const key=JSON.stringify([round,totals,picks]);
       if(key===wallKey)return;
-      prepared.invalidate('집계가 바뀌었어요. 영상을 다시 준비해 주세요.');
+      prepared.invalidate('현재 집계로 영상을 준비할 수 있어요.');
+      wallScene={totals,picks,round};
       wallKey=key;
       actual=totals;
       const nextLayout=picks.join(',');
@@ -843,15 +856,22 @@ async function start(){
         layoutKey=nextLayout;
       }
       if(first){
-        walks.reset();arrivals=[];lightStart=burstStart=giftStarAt=-Infinity;
+        walks.reset();arrivals=[];lightStart=burstStart=stormStart=giftStarAt=-Infinity;
       }
-      arrivalMarks=marks;
+      qrJoins=joins;
+      const added=picks.length>state.guests;
       change('guests',picks.length);
       change('sales',Math.min(totals.sales,purchaseLimit));
-      change('gifts',totals.gifts,!first && event?.action==='add' && event.field==='gifts');
+      const donated=!first && event?.action==='add' && event.field==='gifts' && event.value>0;
+      if(donated && state.gifts===150 && totals.gifts>150){
+        // Extra donations restart only the foreground flakes. Leave the tree and depth alone.
+        stormFrom=stormAt(performance.now());
+        stormStart=performance.now();
+      }
+      change('gifts',Math.min(totals.gifts,150),donated);
       if(first || (event?.action==='set' && event.field==='guests')){
         arrivals=[];highlightUntil=-Infinity;
-      }else if(event?.action==='join' && arrivals.length){
+      }else if(added && event?.action==='join' && arrivals.length){
         highlightUntil=(arrivals.at(-1)??-Infinity)+arrivalDuration;
       }
       if(first || (event?.action==='set' && event.field==='sales')){
@@ -859,8 +879,15 @@ async function start(){
         walks.setSales(state.sales,performance.now()+walkOffset);
       }
       refreshControls();dirty=true;schedule();
-      if(first)prepared.restore();
+      if(first && !encoder && closed)prepared.restore();
     });
+    player.clearFilm=()=>prepared.invalidate('집계를 다시 열었어요.');
+    if(encoder)player.encode=(progress,signal)=>{
+      stage.classList.add('preparing-film');
+      beginFilm();
+      return prepared.encode(progress,signal);
+    };
+    return player;
   }
   prepared.restore();
   if(window.requestIdleCallback && !navigator.connection?.saveData) requestIdleCallback(prepareLane);

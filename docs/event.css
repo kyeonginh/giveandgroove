@@ -35,7 +35,7 @@ output{font-size:2.5rem;font-weight:700;line-height:1.3;font-variant-numeric:tab
 ol{padding:0;list-style:none;max-height:470px;overflow:auto}
 li{border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;padding:12px 0}
 li small{margin-left:auto}
-#close-event{margin-left:auto}
+#reset-event{margin-left:auto}
 dialog{max-width:min(94vw,450px)}
 dialog::backdrop{background:#0009}
 dialog canvas{width:100%;display:block;margin:18px 0}
@@ -90,3 +90,23 @@ body[data-page=join]{min-height:100svh;background:radial-gradient(ellipse at 50%
  #team select{flex:1}
  #team button,#team select{font-size:.88rem;padding:8px}
 }
+
+.stats output{margin:4px 0 0}
+.stats input[type=range]{padding:0;margin:0;accent-color:var(--gold);cursor:pointer;min-height:34px}
+.stats input:disabled{cursor:default;opacity:.6}
+.stats .row{gap:0}
+.stats small{font-size:clamp(10px,2.4vw,13px)}
+#film-progress{width:100%;height:12px;margin:6px 0;accent-color:var(--gold)}
+@media(max-width:540px){.stats{grid-template-columns:1fr}.stats .panel{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;padding:10px 14px}.stats .buttons{grid-area:1/2/3/3;margin:0}.stats .buttons button:last-child{flex-basis:auto}.stats button{min-width:42px}.stats .row,.stats input{grid-column:1/-1}.stats output{margin:0}}
+
+.step{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:14px 0;margin-top:6px;flex-wrap:wrap}
+.step b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#344249;color:#c3ced2;font-size:.85rem}
+.step.active b{background:var(--gold);color:#201c17}
+.step div:first-of-type{flex:1;min-width:145px}
+.step small{display:block;font-size:.82rem}
+.step #commands{margin:0;gap:6px}
+.step button{padding:8px 12px}
+#health.warn{color:var(--gold)}
+.monitor.stale img{opacity:.55}
+#recent{max-height:610px}
+@media(max-width:520px){.step{gap:8px}.step #commands{width:100%}.step #commands button{flex:auto}.step button{padding:7px 9px}}

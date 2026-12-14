@@ -15,7 +15,7 @@ export function assignPlots(slots,picks,route){
       frontage && frontage[2]===dx && frontage[3]===dz);
     const [slot]=free.splice(Math.max(0,match),1);
     const [x,z]=route.world(slot.p);
-    return {...slot,...tile,frontage:garden?null:slot.frontage??[x,z,dx,dz],
+    return {...slot,...tile,pick,frontage:garden?null:slot.frontage??[x,z,dx,dz],
       eave:garden?null:slot.eave};
   });
   return assigned.concat(free);
@@ -41,14 +41,18 @@ export function wallPlayer(sync){
       else video.play().catch(()=>{byId('prepare-status').textContent='재생을 다시 시도해 주세요.';});
     }
   }
-  function report(){
+  function preview(){
     if(watching() && video.readyState>=2)draw(video);
-    else if(preparing())draw(byId('prepare-still'));
     else {draw(byId('town'));draw(byId('weather'));}
-    let status=byId('prepare-status').textContent || '마을 전경';
+    return thumbnail.toDataURL('image/jpeg',.67);
+  }
+  function report(){
+    const info=byId('prepare-status');
+    let status=info.textContent || '마을 전경';
     if(watching())status=(video.ended?'재생 완료':video.paused?'일시정지':'재생 중')+' · '+Math.floor(video.currentTime)+' / 48초';
     return {ready:!play.disabled,watching:watching(),preparing:preparing(),
-      playing:watching() && !video.paused,status,preview:thumbnail.toDataURL('image/jpeg',.67)};
+      progress:Number(info.dataset.progress??0),
+      playing:watching() && !video.paused,status};
   }
-  return {sync,command,report};
+  return {sync,command,report,preview};
 }

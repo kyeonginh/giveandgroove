@@ -165,20 +165,26 @@ def check_pages(browser, base, password):
     phone.bring_to_front()
     wall.locator("#town").evaluate("""el => {
         const brush = el.getContext('2d');
-        const draw = brush.fillText.bind(brush);
-        brush.fillText = (text, ...args) => {
-          if (/^[A-Z][0-9]{2}$/.test(text)) el.dataset.arrival = text;
-          draw(text, ...args);
+        const draw = brush.drawImage.bind(brush);
+        brush.drawImage = (image, ...args) => {
+          if (image.src?.endsWith('/join/venues.webp')) el.dataset.arrival = (args[0]+args[1]*8)/args[2];
+          draw(image, ...args);
         };
+    }""")
+    phone.locator("#result").evaluate("""el => {
+        window.labels = new Set();
+        new MutationObserver(() => window.labels.add(el.textContent)).observe(el, {childList:true});
     }""")
     phone.get_by_role("button", name="Spin", exact=True).click()
     expect(phone.locator("#place")).to_be_hidden()
     expect(phone.locator("#place")).to_be_visible(timeout=10000)
-    previous = phone.locator("#result").inner_text()
+    assert phone.evaluate("window.labels.size") > 1
+    assert phone.locator("#result [lang=ko]").text_content()
+    previous = phone.locator("#result").text_content()
     phone.locator("#reroll").click()
     expect(phone.locator("#place")).to_be_visible(timeout=10000)
     expect(phone.locator("#result")).not_to_have_text(previous)
-    result = phone.locator("#result").inner_text()
+    result = phone.locator("#result").text_content()
     expect(admin.locator("#guests")).to_have_text("0명")
     expect(wall.locator("#guests-value")).to_have_text("0명")
     for page in (phone, other_tab):
@@ -188,12 +194,13 @@ def check_pages(browser, base, password):
     for page in (phone, other_tab):
         page.evaluate("document.getElementById('place').click()")
     expect(phone.locator("#content")).to_have_attribute("data-phase", "done")
-    mark = phone.locator("#result").inner_text()
-    expect(phone.locator("#instruction")).to_contain_text(result)
-    expect(other_tab.locator("#result")).to_have_text(mark)
-    expect(wall.locator("#town")).to_have_attribute("data-arrival", mark.split()[-1])
+    pick = phone.evaluate("JSON.parse(localStorage['give-groove.pick.rehearsal']).pick")
+    expect(phone.locator("#instruction")).to_contain_text("Added to the village")
+    expect(other_tab.locator("#result")).to_have_text(result)
+    expect(wall.locator("#town")).to_have_attribute("data-arrival", str(pick), timeout=10000)
     phone.reload()
-    expect(phone.locator("#result")).to_have_text(mark)
+    expect(phone.locator("#result")).to_have_text(result)
+    expect(phone.locator("#venue")).to_have_css("opacity", "0")
     for selector in ("#enter", "#reroll", "#place"):
         expect(phone.locator(selector)).to_be_hidden()
     expect(admin.locator("#guests")).to_have_text("1명")
@@ -204,6 +211,17 @@ def check_pages(browser, base, password):
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     donation.locator("#undo").click()
     expect(admin.locator("#gifts")).to_have_text("0회")
+    for field, limit, unit in (("sales", 300, "건"), ("gifts", 150, "회")):
+        slider = admin.locator("#" + field + " + input")
+        slider.press("End")
+        expect(admin.locator("#" + field)).to_have_text(str(limit) + unit)
+        expect(wall.locator("#" + field + "-value")).to_have_text(str(limit) + unit)
+        admin.locator("#" + field + " ~ .buttons button").nth(1).click()
+        expect(admin.locator("#" + field)).to_have_text(str(limit + 1) + unit)
+        expect(slider).to_have_value(str(limit))
+        expect(wall.locator("#total-" + field)).to_contain_text(str(limit + 1))
+        expect(wall.locator("#" + field + "-value")).to_have_text(str(limit) + unit)
+    expect(wall.locator("#gift-focus")).to_be_visible()
     for count in (402, 0):
         admin.locator("#stats article").first.get_by_text("수정").click()
         admin.locator("#amount").fill(str(count))
@@ -222,7 +240,15 @@ def check_pages(browser, base, password):
     phone.locator("#place").click()
     expect(admin.locator("#guests")).to_have_text("1명")
     prepare = admin.locator("[data-command=prepare]")
+    expect(prepare).to_be_disabled()
+    admin.locator("#close-event").click()
+    expect(donation.locator("#add")).to_be_disabled()
     prepare.click()
+    expect(admin.locator("#film-progress")).to_be_visible(timeout=15000)
+    expect(wall.locator("#prepare-still")).to_be_hidden()
+    expect(admin.locator("#close-event")).to_be_disabled()
+    expect(admin.locator("#film-status")).to_contain_text("%")
+    expect(wall.locator("iframe")).to_have_count(1)
     expect(prepare).to_have_text("준비 취소", timeout=15000)
     prepare.click()
     expect(admin.locator("#film-status")).to_contain_text("취소", timeout=15000)

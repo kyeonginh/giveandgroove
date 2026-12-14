@@ -1,11 +1,10 @@
 import {initializeApp} from 'firebase/app';
 import {initializeAuth, signInAnonymously, connectAuthEmulator,
   browserSessionPersistence, browserLocalPersistence} from 'firebase/auth';
-import {getDatabase, ref, push, set, onValue, serverTimestamp, update, connectDatabaseEmulator} from 'firebase/database';
+import {getDatabase, goOffline, goOnline, ref, push, set, onValue, serverTimestamp, update, connectDatabaseEmulator} from 'firebase/database';
 import {operatorLogin, teamManagement} from './accounts.js';
 import QRCode from 'qrcode';
-import {createReel,title} from './reel.js';
-import {arrivalMark} from '../docs/village/town/arrival.js';
+import {createReel} from './reel.js';
 import {venues} from '../docs/village/town/admissions.js';
 import {fields, units, summarize} from './round.js';
 
@@ -104,6 +103,12 @@ async function start(){
     connectAuthEmulator(auth,'http://'+location.hostname+':9099',{disableWarnings:true});
     connectDatabaseEmulator(db,location.hostname,9000);
   }
+  // Pause retries on a known outage. Resume immediately instead of waiting out backoff.
+  if(page==='screen' || page==='admin'){
+    window.addEventListener('offline',()=>goOffline(db));
+    window.addEventListener('online',()=>goOnline(db));
+    window.addEventListener('pageshow',()=>{if(navigator.onLine && !connected)goOnline(db);});
+  }
   await auth.authStateReady();
   if(guest){
     if(!auth.currentUser)await signInAnonymously(auth);
@@ -131,6 +136,7 @@ function setupEntry(user) {
     if(id!==key){
       key=id;
       reel.stop();
+      el('content').classList.remove('launch');
       rolling=pending=false;
       choice=restore(id);
       status('');
@@ -149,13 +155,11 @@ function setupEntry(user) {
     place.textContent=pending?'Adding…':'Add to Village';
     if(loaded && !rolling)reel.show(entry?.pick??choice??undefined);
 
-    let heading='',message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
+    let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
     if(complete){
-      heading='✦ '+arrivalMark(user.uid+'_'+control.gate);
-      message=title(entry.pick)+' · Added to the village';
-      hint='마을 화면에서 같은 표시를 찾아보세요.';
+      message='Added to the village!';
+      hint='마을에 내 건물이 도착했어요.';
     }else if(pending){
-      heading=title(choice);
       message='Look up at the village!';
       hint='마을 화면을 봐 주세요.';
     }else if(control?.closed){
@@ -165,11 +169,9 @@ function setupEntry(user) {
       message='Finding your building…';
       hint='어떤 건물이 나올까요?';
     }else if(choice!=null){
-      heading=title(choice);
       message='Add it to the village or spin again.';
       hint='마을에 넣은 뒤에는 바꿀 수 없어요.';
     }
-    el('result').textContent=heading;
     el('instruction').textContent=message;
     el('hint').textContent=hint;
   };
@@ -195,6 +197,8 @@ function setupEntry(user) {
     render();
     try{
       await set(target,{field:'guests',action:'join',value:1,pick:choice,at:serverTimestamp(),owner:user.uid});
+      // A restored entry or another tab winning the write must not replay the launch.
+      if(key===submitted)el('content').classList.add('launch');
     }catch(error){
       const existing=await once(target).catch(()=>null);
       if(!existing && key===submitted)fail(error);
@@ -257,14 +261,45 @@ function setupAdmin(user,role){
     el('qr-modal').querySelector('h2').textContent=(rehearsal?'리허설':'실전')+' 입장 QR';
     el('qr-modal').showModal();
   };
+  const limits={guests:400,sales:300,gifts:150};
+  const dragging=new Map();
   for(const [key,label] of Object.entries(fields)){
     const card=document.createElement('article');
     card.className='panel';
-    card.innerHTML='<h2>'+label+'</h2><output id="'+key+'"></output><div class="buttons">'+
+    card.innerHTML='<h2>'+label+'</h2><output id="'+key+'"></output>'+
+      '<input type="range" aria-label="'+label+' 조절" min="0" max="'+limits[key]+'" step="1" value="0">'+
+      '<div class="row"><small>0</small><small>화면 최대 '+limits[key]+units[key]+'</small></div><div class="buttons">'+
       '<button aria-label="'+label+' 감소">−</button><button aria-label="'+label+' 추가">＋</button><button>수정</button></div>';
     const [subtract,add,edit]=card.querySelectorAll('button');
     subtract.onclick=()=>operation(()=>record(key,-1));
     add.onclick=()=>operation(()=>record(key,1));
+    const range=card.querySelector('input');
+    function apply(before,value){
+      if(before!==summary?.totals[key] || !canWrite()){
+        status('집계가 바뀌었어요. 다시 확인해 주세요.');render();return;
+      }
+      if(value===before){render();return;}
+      operation(async()=>{
+        if(key==='guests' && value===0){
+          if(!confirm('입장을 초기화하고 모든 관객의 재입장을 허용할까요?'))return;
+          const gate=push(path('rounds')).key;
+          await update(path(''),{control:{...control,gate},[eventPath()+gate]:{
+            owner:auth.currentUser.uid,at:serverTimestamp(),action:'set',field:key,value
+          }});
+        }else await record(key,value,'set');
+      });
+    }
+    // Preview locally while dragging. Only release writes an event.
+    range.oninput=()=>{
+      if(!dragging.has(key))dragging.set(key,summary.totals[key]);
+      el(key).textContent=range.value+units[key];
+    };
+    range.onchange=()=>{
+      const before=dragging.get(key);
+      dragging.delete(key);
+      apply(before,range.valueAsNumber);
+    };
+    range.onpointercancel=range.onblur=()=>{if(dragging.delete(key))render();};
     edit.onclick=()=>{
       el('edit-title').textContent=label+' 수치 수정';
       const before=summary.totals[key];
@@ -272,26 +307,15 @@ function setupAdmin(user,role){
       el('edit').showModal();
       el('edit').querySelector('form').onsubmit=e=>{
         e.preventDefault();
-        const value=el('amount').valueAsNumber;
         el('edit').close();
-        if(before!==summary?.totals[key] || !canWrite()){status('집계가 바뀌었어요. 다시 확인해 주세요.');return;}
-        if(value===before)return;
-        operation(async()=>{
-          if(key==='guests' && value===0){
-            if(!confirm('입장을 초기화하고 모든 관객의 재입장을 허용할까요?'))return;
-            const gate=push(path('rounds')).key;
-            await update(path(''),{control:{...control,gate},[eventPath()+gate]:{
-              owner:auth.currentUser.uid,at:serverTimestamp(),action:'set',field:key,value
-            }});
-          }else await record(key,value,'set');
-        });
+        apply(before,el('amount').valueAsNumber);
       };
     };
     el('stats').append(card);
   }
   el('close-event').onclick=()=>{
     const next=!control.closed;
-    if(confirm(next?'현재 집계를 확정하고 입장과 입력을 마감할까요?':'행사 입력을 다시 열까요?'))
+    if(confirm(next?'집계를 마감할까요? QR 입장, 결제, 기부와 수치 수정이 모두 중단돼요.':'집계를 다시 열까요? 준비한 영상은 해제돼요.'))
       operation(()=>set(path('control'),{...control,closed:next}));
   };
   el('reset-event').onclick=()=>{
@@ -300,21 +324,44 @@ function setupAdmin(user,role){
     }
   };
   let device,lastSummary;
-  const buttons=el('commands').querySelectorAll('button');
+  const buttons=document.querySelectorAll('.finale [data-command]');
+  const steps=document.querySelectorAll('.step');
   function monitor(){
-    const fresh=connected && device && device.round===control?.round && now()-device.at<12000;
-    el('health').classList.toggle('off',!fresh);
-    el('health').textContent=fresh?'● 송출 중 · '+new Date(device.at).toLocaleTimeString('ko-KR'):'송출 연결 대기';
-    el('waiting').hidden=Boolean(fresh && device.preview);
+    const current=device && device.round===control?.round;
+    const age=current?now()-device.at:Infinity;
+    const fresh=connected && age<12000;
+    const time=current?new Date(device.at).toLocaleTimeString('ko-KR'):'';
+    const health=el('health');
+    health.classList.toggle('off',!connected || age>=30000);
+    health.classList.toggle('warn',connected && current && (age>=12000 && age<30000 || device.background));
+    health.textContent=!connected?'관리창 재연결 중':!current?'송출 연결 대기':
+      age>=30000?'송출 응답 없음 · 마지막 '+time:!fresh?'송출 응답 지연 · 마지막 '+time:
+      device.background?'송출 탭이 백그라운드에 있어요 · '+time:'● 송출 중 · '+time;
+    el('waiting').hidden=Boolean(current && device.preview);
     el('preview').hidden=!el('waiting').hidden;
-    if(fresh && device.preview && el('preview').src!==device.preview)el('preview').src=device.preview;
-    el('film-status').textContent=fresh?device.status:'';
+    el('preview').parentElement.classList.toggle('stale',!fresh);
+    if(current && device.preview && el('preview').src!==device.preview)el('preview').src=device.preview;
+    const closed=control?.closed;
+    const preparing=current && device.preparing, watching=current && device.watching;
+    const ready=current && device.ready;
+    const locked=!fresh || !closed || busy || !summary;
+    el('close-event').textContent=closed?'마감 해제':'집계 마감';
+    el('close-event').disabled=!summary || !connected || busy || Boolean(closed && (preparing || watching));
+    el('gate-label').textContent=closed?'집계 마감 완료':'집계 진행 중';
+    el('gate-help').textContent=!closed?'마감하면 입장·결제·기부와 수치 수정이 멈춰요.':
+      preparing?'마감을 해제하려면 준비를 먼저 취소해 주세요.':watching?'마감을 해제하려면 재생을 먼저 정지해 주세요.':'모든 입력을 잠갔어요.';
+    el('prepare-help').textContent=!closed?'집계를 먼저 마감해 주세요.':!fresh?'송출 연결을 확인해 주세요.':
+      preparing?'송출 화면에는 마을이 계속 보여요.':ready?'재생할 수 있어요.':'마감한 수치로 엔딩을 만들어요.';
+    el('film-status').textContent=closed && current?device.status:'';
+    el('film-progress').hidden=!closed || !(preparing || ready);
+    el('film-progress').value=device?.progress??0;
+    steps.forEach((step,i)=>step.classList.toggle('active',i===(!closed?0:ready?2:1)));
     const [prepare,play,pause,stop]=buttons;
-    prepare.textContent=device?.preparing?'준비 취소':'영상 미리 준비';
-    prepare.disabled=!fresh || device.watching;
-    play.disabled=!fresh || !device.ready || device.playing;
-    pause.disabled=!fresh || !device.playing;
-    stop.disabled=!fresh || !device.watching;
+    prepare.textContent=preparing?'준비 취소':ready?'다시 준비':'엔딩 준비';
+    prepare.disabled=locked || watching;
+    play.disabled=locked || !ready || device.playing;
+    pause.disabled=locked || !device.playing;
+    stop.disabled=locked || !watching;
   }
   onValue(path('display'),s=>{device=s.val();monitor();},fail);
   setInterval(monitor,2500);
@@ -323,12 +370,17 @@ function setupAdmin(user,role){
   }));
   render=()=>{
     monitor();
-    el('close-event').textContent=control?.closed?'마감 해제':'행사 마감';
-    el('close-event').disabled=el('reset-event').disabled=!summary || busy || !connected;
+    el('reset-event').disabled=!summary || busy || !connected || Boolean(device?.round===control?.round && (device?.preparing || device?.watching));
     for(const key of Object.keys(fields)){
       const output=el(key);
       const value=summary?.totals[key] || 0;
-      output.textContent=value+units[key];
+      const range=output.parentElement.querySelector('input');
+      range.disabled=!summary || !canWrite();
+      if(range.disabled)dragging.delete(key);
+      if(!dragging.has(key)){
+        output.textContent=value+units[key];
+        range.value=Math.min(limits[key],value);
+      }
       const buttons=output.parentElement.querySelectorAll('button');
       buttons.forEach(b=>{b.disabled=!summary || !canWrite();});
       if(!value)buttons[0].disabled=true;
@@ -353,32 +405,72 @@ function setupAdmin(user,role){
 function setupScreen(){
   const frame=el('wall');
   const id=push(path('display')).key;
-  let wall,applied,previousRound,lastCommand;
-  function report(){
-    if(!connected || !wall || !summary)return;
-    set(path('display'),{id,round:control.round,at:serverTimestamp(),...wall.report()}).catch(fail);
+  let wall,applied,previousRound,lastCommand,wasClosed,wakeLock,reportTimer;
+  let nextPreview=0,reporting=false,hasPreview=false;
+  async function keepAwake(){
+    if(document.hidden || !navigator.wakeLock || (wakeLock && !wakeLock.released))return;
+    try{wakeLock=await navigator.wakeLock.request('screen');}catch{/* Requires browser and OS support. */}
   }
+  // Send lightweight heartbeats between thumbnails. Never queue snapshots while offline.
+  async function report(){
+    clearTimeout(reportTimer);reportTimer=null;
+    if(!connected || !wall || !summary || reporting)return;
+    reporting=true;
+    let interval=2000;
+    try{
+      const info=wall.report();
+      if(info.preparing)interval=1000;
+      if(performance.now()>=nextPreview){
+        try{
+          info.preview=wall.preview();
+          nextPreview=performance.now()+4000;
+        }catch(error){
+          if(!hasPreview)throw error;
+          console.warn('Thumbnail unavailable',error);
+        }
+      }
+      await update(path('display'),{id,round:control.round,at:serverTimestamp(),background:document.hidden,...info});
+      hasPreview=true;
+    }catch(error){nextPreview=0;fail(error);}
+    finally{
+      reporting=false;
+      reportTimer=setTimeout(report,interval);
+    }
+  }
+  function resume(){
+    keepAwake();nextPreview=0;report();
+  }
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('pageshow',resume);
+  window.addEventListener('online',resume);
   render=()=>{
-    if(!wall || !summary || applied===summary)return;
+    if(!wall || !summary)return;
+    if(applied===summary && wasClosed===control.closed){
+      if(connected && !reporting && !reportTimer)report();
+      return;
+    }
     const first=previousRound!==control.round;
-    wall.sync(summary.totals,summary.picks,first,summary.events.at(-1),control.round,summary.marks);
+    if(wasClosed && !control.closed)wall.clearFilm();
+    wasClosed=control.closed;
+    wall.sync(summary.totals,summary.picks,first,summary.events.at(-1),control.round,summary.joins,control.closed);
     previousRound=control.round;
     applied=summary;
-    requestAnimationFrame(report);
+    if(first)nextPreview=0;
+    report();
   };
   frame.onload=async()=>{
     wall=await frame.contentWindow.villageWall;
     if(!wall)return;
-    render();
-    setInterval(report,3000);
+    keepAwake();render();
   };
   frame.src='village/town/?wall=1';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
-    if(!command || !wall || !summary || command.id===lastCommand || command.device!==id ||
+    if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||
        command.round!==control.round || now()-command.at>12000)return;
     lastCommand=command.id;
     wall.command(command.action);
+    nextPreview=0;
     report();
   },fail);
 }

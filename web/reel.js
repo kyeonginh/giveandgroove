@@ -1,12 +1,32 @@
 import {venues} from '../docs/village/town/admissions.js';
 
-const titles=['Bungeoppang','Fish Cake Stall','Tteokbokki','Hotteok','Bakery','Bookshop',
-  'Record Shop','Flower Shop','Courtyard House','Attic House','Row House','Townhouse',
-  'Christmas Tree','Gift Garden','Poinsettia Garden','Wreath Garden','Candy Cane Garden',
-  'Bell Garden','Snowman Garden','Snowman Garden'];
-export function title(pick){
-  // Two forms in three colors per shop, with distinct sculptures for each garden.
-  return titles[pick<72?Math.floor(pick/6):12+Math.floor((pick-72)/3)];
+// Each model has three colors. The garden pairs feature different sculptures.
+const titles={
+  bungeoppang:['붕어빵','Bungeoppang'], eomuk:['어묵 노점','Fish Cake Stall'],
+  tteokbokki:['떡볶이','Tteokbokki'], hotteok:['호떡','Hotteok'],
+  bakery:['빵집','Bakery'], bookstore:['서점','Bookshop'],
+  'record-shop':['음반 가게','Record Shop'], florist:['꽃집','Flower Shop'],
+  'courtyard-house':['마당집','Courtyard House'], 'attic-house':['다락집','Attic House'],
+  'row-house':['연립주택','Row House'], 'terrace-house':['타운하우스','Townhouse'],
+  'pine-garden-1':['크리스마스 트리','Christmas Tree'], 'pine-garden-2':['선물 정원','Gift Garden'],
+  'berry-garden-1':['포인세티아 정원','Poinsettia Garden'], 'berry-garden-2':['리스 정원','Wreath Garden'],
+  'birch-garden-1':['사탕 지팡이 정원','Candy Cane Garden'], 'birch-garden-2':['종 정원','Bell Garden'],
+  'stone-garden':['눈사람 정원','Snowman Garden']
+};
+function title(pick){
+  const {venue}=venues[pick];
+  return titles[venue] ?? titles[venue.replace(/-[12]$/,'')];
+}
+
+function labelVenue(node,pick){
+  const [ko,en]=title(pick);
+  const korean=document.createElement('span');
+  korean.lang='ko';
+  korean.textContent=ko;
+  const english=document.createElement('span');
+  english.textContent=en;
+  node.classList.toggle('long',en.length>=16);
+  node.replaceChildren(korean,' ',english);
 }
 const random=()=>Math.floor(Math.random()*venues.length);
 const delays=[65,55,55,55,55,55,55,55,55,55,60,65,70,80,95,115,140,180,235,315,445,645];
@@ -49,7 +69,13 @@ export function createReel(canvas){
   strip.src='join/venues.webp';
   const ready=strip.decode();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame,timer,detail,selected,current;
+  let frame,timer,detail,selected,current,labelled;
+  const label=document.getElementById('result');
+  function caption(pick){
+    if(pick===labelled)return;
+    labelled=pick;
+    labelVenue(label,pick);
+  }
   function preload(pick){
     if(selected===pick)return;
     selected=pick;
@@ -59,8 +85,21 @@ export function createReel(canvas){
       if(detail===img && !frame && current===pick)show(pick);
     }).catch(()=>{}); // The small reel is also a fallback on a slow connection.
   }
-  function draw(pick,y){
-    const width=size*.76,x=(size-width)*.5,top=size*.14+y;
+  // Downsample only the moving tile, leaving the globe, text and settled art sharp.
+  const pixel=document.createElement('canvas');
+  pixel.width=pixel.height=64;
+  const low=pixel.getContext('2d');
+  low.imageSmoothingQuality='high';
+  function rollTile(pick,offset){
+    const cell=strip.naturalWidth/8,width=size*.645;
+    low.clearRect(0,0,pixel.width,pixel.height);
+    low.drawImage(strip,pick%8*cell,Math.floor(pick/8)*cell,cell,cell,0,0,pixel.width,pixel.height);
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(pixel,(size-width)/2,size*.52+offset-width/2,width,width);
+    ctx.imageSmoothingEnabled=true;
+  }
+  function draw(pick){
+    const width=size*.76,x=(size-width)*.5,top=size*.14;
     if(pick===selected && detail.complete && detail.naturalWidth){
       ctx.drawImage(detail,x,top,width,width);
     }else{
@@ -71,8 +110,9 @@ export function createReel(canvas){
   function show(pick=24){
     preload(pick);
     current=pick;
+    caption(pick);
     ctx.clearRect(0,0,size,size);
-    draw(pick,0);
+    draw(pick);
   }
   function stop(){
     clearTimeout(timer);
@@ -109,8 +149,9 @@ export function createReel(canvas){
       const progress=Math.max(0,Math.min(1,1-(start+duration-t)/Math.min(145,duration)));
       const travel=duration<100?progress:progress*progress*(3-2*progress);
       ctx.clearRect(0,0,size,size);
-      draw(reel[step],travel*size);
-      draw(reel[step+1],(travel-1)*size);
+      caption(reel[step+(travel>=.5?1:0)]);
+      rollTile(reel[step],travel*size);
+      rollTile(reel[step+1],(travel-1)*size);
       frame=requestAnimationFrame(animate);
     }
     frame=requestAnimationFrame(animate);

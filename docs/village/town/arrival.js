@@ -1,18 +1,26 @@
-// The phone and projector share a short visual cue, without displaying a Firebase UID.
-export function arrivalMark(eventId){
-  let hash=2166136261;
-  for(const ch of eventId)hash=Math.imul(hash^ch.charCodeAt(0),16777619)>>>0;
-  const letters='ABCDEFGHJKLMNPQRSTUVWXYZ';
-  return letters[Math.floor(hash/100)%letters.length]+String(hash%100).padStart(2,'0');
+// Match the phone's lift-off. No personal identifier is drawn on either screen.
+export const launchDuration=800,fallDuration=670,settleDuration=870,arrivalDuration=3050;
+
+export function drawFlying(ctx,strip,pick,[x,y],age){
+  const t=age/fallDuration;
+  const matrix=ctx.getTransform();
+  const start=-matrix.f/matrix.d-62, end=y-11;
+  const center=start+(end-start)*(.2*t+.8*t*t);
+  const size=112-58*t,cell=strip.naturalWidth/8;
+  ctx.save();
+  ctx.translate(x,center);
+  const trail=ctx.createLinearGradient(0,-130,0,0);
+  trail.addColorStop(0,'#ffc66800');trail.addColorStop(1,'#ffdfa5cf');
+  ctx.fillStyle=trail;
+  for(const dx of [-12,0,12])ctx.fillRect(dx-1,-130,2,118);
+  ctx.shadowColor='#ffce73';ctx.shadowBlur=15;
+  ctx.drawImage(strip,pick%8*cell,Math.floor(pick/8)*cell,cell,cell,-size/2,-size/2,size,size);
+  ctx.restore();
 }
 
-export const arrivalDuration=4800;
-
-// Let gravity accelerate the tile, then give the landing one short rebound.
 export function arrivalHeight(age,y){
-  const height=Math.min(156,y-126);
-  if(age<490)return height*(1-(age/490)**2);
-  return age<640?7*Math.sin(Math.PI*(age-490)/150):0;
+  if(age<fallDuration)return (y+30)*(1-(age/fallDuration)**2);
+  return age<settleDuration?8*Math.sin(Math.PI*(age-fallDuration)/(settleDuration-fallDuration)):0;
 }
 
 function glint(ctx,x,y,r){
@@ -24,11 +32,10 @@ function glint(ctx,x,y,r){
   ctx.closePath();ctx.fill();
 }
 
-export function drawArrival(ctx,[x,y],mark,age,reduced){
-  if(age<0 || age>=arrivalDuration)return;
+export function drawArrival(ctx,[x,y],age,reduced){
+  if((!reduced && age<fallDuration) || age>=arrivalDuration)return;
   const life=Math.min(1,(arrivalDuration-age)/600);
-  const impact=reduced?1:Math.max(0,(age-490)/1000);
-  const pulse=reduced?1:.69+.31*Math.cos(impact*7);
+  const impact=reduced?1:Math.max(0,(age-fallDuration)/1000);
   ctx.save();
   ctx.translate(x,y);
   ctx.globalAlpha=life;
@@ -55,21 +62,5 @@ export function drawArrival(ctx,[x,y],mark,age,reduced){
     ctx.globalAlpha=life*Math.sin(t*Math.PI);
     glint(ctx,r*Math.cos(angle),-12+r*.7*Math.sin(angle)-t*10,3+i%4);
   }
-  ctx.restore();
-
-  // A compact pin stays over the assigned plot when several guests arrive.
-  ctx.save();
-  ctx.translate(x,y-56);
-  ctx.globalAlpha=life*(reduced?1:Math.max(0,Math.min(1,(age-400)/190)));
-  ctx.fillStyle='#132722';ctx.strokeStyle='#ffdc96';ctx.lineWidth=1.3;
-  ctx.shadowColor='#160e08';ctx.shadowBlur=6;
-  ctx.beginPath();ctx.roundRect(-32,-13,64,26,10);ctx.fill();ctx.stroke();
-  ctx.shadowBlur=0;
-  ctx.fillStyle='#ffe7a9';
-  ctx.beginPath();ctx.moveTo(-5,13);ctx.lineTo(0,20);ctx.lineTo(5,13);ctx.fill();
-  glint(ctx,-20,0,7*pulse);
-  ctx.font='bold 15px system-ui,sans-serif';
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(mark,6,0);
   ctx.restore();
 }

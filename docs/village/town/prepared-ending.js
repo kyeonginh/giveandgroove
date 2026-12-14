@@ -37,7 +37,7 @@ function drawCredits(ctx,credits){
   ctx.restore();
 }
 
-export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
+export function preparedEnding({stage,key,duration,assets,begin,render,finish,snapshot}){
   const prepare=document.querySelector('#prepare-ending'),play=document.querySelector('#play-prepared');
   const status=document.querySelector('#prepare-status'),video=document.querySelector('#prepared-video');
   const hold=document.querySelector('#prepare-still'),credits=document.querySelector('#credits');
@@ -45,6 +45,40 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
   let revision=0,job=null,ready=false,watching=false,url=null,pendingLoad=null;
   const notify=text=>{if(status.textContent!==text)status.textContent=text;};
 
+  // The projection owns playback. Only the off-screen scene advances the movie clock.
+  async function encode(progress,signal){
+    const [{encodeEnding}]=await Promise.all([import('./lane/encoder.js?v=1'),assets()]);
+    signal.throwIfAborted();
+    const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;
+    const ctx=canvas.getContext('2d',{alpha:false});
+    return encodeEnding(canvas,duration,ms=>{
+      render(ctx,ms);drawCredits(ctx,credits);
+    },progress,signal);
+  }
+  async function background(scene,progress,signal){
+    const frame=document.createElement('iframe');
+    frame.inert=true;
+    frame.style.cssText='position:fixed;left:-1400px;top:0;width:1280px;height:720px;border:0;visibility:hidden';
+    frame.src='?wall=1&encoder=1';
+    const loaded=new Promise((resolve,reject)=>{
+      frame.onload=()=>resolve(frame.contentWindow.villageWall);
+      frame.onerror=()=>reject(new Error('Renderer failed to load'));
+    });
+    document.body.append(frame);
+    let timeout;
+    try{
+      const child=await Promise.race([loaded,new Promise((_,reject)=>{
+        timeout=setTimeout(()=>reject(new Error('Renderer timed out')),45000);
+        signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      })]);
+      signal.throwIfAborted();
+      child.sync(scene.totals,scene.picks,true,null,scene.round);
+      return await child.encode(progress,signal);
+    }finally{
+      clearTimeout(timeout);
+      frame.remove();
+    }
+  }
   function closePlayer(){
     video.pause();watching=false;video.hidden=true;
     stage.classList.remove('watching-film');
@@ -60,7 +94,7 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
   }
   function leaveRender(){
     job=null;hold.hidden=true;stage.classList.remove('preparing-film');
-    prepare.textContent='영상 미리 준비';finish();
+    prepare.textContent='영상 미리 준비';if(!snapshot)finish();
   }
   function invalidate(message){
     revision++;
@@ -68,6 +102,7 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
     if(job){job.abort();leaveRender();}
     discard();
     if(hadFilm)notify(message);
+    delete status.dataset.progress;
   }
   async function load(blob,token){
     if(token!==revision)return false;
@@ -93,13 +128,15 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
     return true;
   }
   function markReady(message){
-    ready=true;play.disabled=false;notify(message);
+    ready=true;play.disabled=false;status.dataset.progress='100';notify(message+' · 100%');
   }
   async function restore(){
     const token=revision;
     try{
       const item=await storedFilm();
-      if(token===revision && item?.key===key() && await load(item.blob,token))markReady('준비 완료');
+      if(token===revision && item?.key===key() && await load(item.blob,token)){
+        markReady('준비 완료');
+      }
     }catch{if(token===revision && url){discard();notify('영상을 다시 준비해 주세요.');}}
   }
   prepare.onclick=async()=>{
@@ -107,26 +144,29 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
     const token=++revision,signature=key(),controller=new AbortController();
     discard();job=controller;
     try{
-      begin(still);hold.hidden=false;stage.classList.add('preparing-film');
-      prepare.textContent='준비 취소';notify('장면 불러오는 중…');
-      const [{encodeEnding}]=await Promise.all([import('./lane/encoder.js?v=1'),assets()]);
+      const scene=snapshot?.();
+      if(!scene){begin(still);hold.hidden=false;}
+      stage.classList.add('preparing-film');
+      prepare.textContent='준비 취소';
+      const progress=(p,label='영상 만드는 중')=>{
+        if(token!==revision)return;
+        status.dataset.progress=String(p);
+        notify(label+' '+p+'%');
+      };
+      progress(0,'장면 불러오는 중');
+      const frames=p=>progress(Math.min(98,p));
+      const blob=scene?await background(scene,frames,controller.signal):await encode(frames,controller.signal);
       controller.signal.throwIfAborted();
-      const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;
-      const ctx=canvas.getContext('2d',{alpha:false});
-      const blob=await encodeEnding(canvas,duration,ms=>{
-        render(ctx,ms);drawCredits(ctx,credits);
-      },p=>{if(token===revision)notify('영상 만드는 중 '+p+'%');},controller.signal);
-      controller.signal.throwIfAborted();
-      notify('재생 확인 중…');
+      progress(99,'재생 확인 중');
       if(!await load(blob,token))return;
-      notify('영상 저장 중…');
+      progress(99,'영상 저장 중');
       let message='준비 완료';
       try{await storedFilm({key:signature,blob});}
       catch{message='준비 완료 · 이 탭에서 재생 가능';}
       if(token===revision){leaveRender();markReady(message);}
     }catch(error){
       if(token!==revision)return;
-      discard();leaveRender();
+      discard();leaveRender();delete status.dataset.progress;
       notify(error.message?.includes('브라우저')?error.message:'준비하지 못했어요. 다시 시도해 주세요.');
       console.warn('Ending preparation failed',error);
     }
@@ -144,5 +184,5 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish}){
     if(!watching)return;
     invalidate('재생 오류 · 영상을 다시 준비해 주세요.');finish();
   });
-  return {restore,invalidate,get busy(){return Boolean(job) || watching;}};
+  return {restore,invalidate,encode,get busy(){return (!snapshot && Boolean(job)) || watching;}};
 }
