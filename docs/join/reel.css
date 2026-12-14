@@ -52,6 +52,25 @@ body.reel[data-page] {
   -webkit-mask:url(globe-mask.svg) center/contain no-repeat;
   mask:url(globe-mask.svg) center/contain no-repeat;
 }
+/* The flame and its pool of light line up with the lantern in the square artwork. */
+.lamplight {
+  position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 8% 8% at 68.7% 55%,#ffec9c99,#ffbe4829 55%,transparent),
+    radial-gradient(ellipse 14% 4% at 64% 58%,#ffce6a50,transparent);
+  mix-blend-mode:screen;
+}
+.lamplight:before {
+  content:'';position:absolute;inset:53.4% 29.4% 43% 66.5%;
+  clip-path:polygon(0 0,47% 9%,47% 100%,0 91%,0 0,62% 9%,100% 0,100% 91%,62% 100%,62% 9%);
+  background:#fff2ab;
+}
+[data-phase=welcome] .globe {filter:brightness(.43) saturate(.65)}
+[data-phase=welcome] .lamplight {opacity:0}
+[data-phase=welcome] .glass {opacity:.35}
+[data-phase=welcome] #enter {
+  color:#ffdfa1;background:#12382e;border-color:#c5a26a;
+  box-shadow:inset 0 1px #ffe9ba29,0 3px 0 #071811;
+}
 .glass {
   position:absolute;inset:5.8% 16.8% 35.3% 15.5%;overflow:hidden;
   clip-path:ellipse(50% 58% at 50% 58%);pointer-events:none;
@@ -107,6 +126,18 @@ body.reel[data-page] {
 
 /* Only the glass has drifting flakes. The nameplate and the venue remain sharp. */
 @media(prefers-reduced-motion:no-preference){
+  [data-phase=lighting] .lamplight {animation:ignite .95s both}
+  [data-phase=lighting] .globe {animation:dawn .74s .19s both}
+  [data-phase=lighting] .glass {animation:lit-flakes .75s both}
+  [data-phase=lighting] #enter:disabled {animation:show-spin .32s .63s both}
+  @keyframes ignite {
+    0% {opacity:0}
+    23% {opacity:1;filter:drop-shadow(0 0 2cqw #ffb232) brightness(1.6)}
+    100% {opacity:1;filter:none}
+  }
+  @keyframes dawn {from{filter:brightness(.43) saturate(.65)}to{filter:none}}
+  @keyframes lit-flakes {from{opacity:.35}to{opacity:1}}
+  @keyframes show-spin {from{opacity:0}to{opacity:1}}
   .glass:before,.glass:after {
     content:'';position:absolute;inset:0 0 12%;
     clip-path:ellipse(50% 66% at 50% 66%);

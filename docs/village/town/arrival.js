@@ -1,5 +1,5 @@
 // Match the phone's lift-off. No personal identifier is drawn on either screen.
-export const launchDuration=800,fallDuration=670,settleDuration=870,arrivalDuration=3050;
+export const launchDuration=800,fallDuration=670,settleDuration=870,arrivalDuration=fallDuration+1450;
 
 export function drawFlying(ctx,strip,pick,[x,y],age){
   const t=age/fallDuration;
@@ -32,35 +32,37 @@ function glint(ctx,x,y,r){
   ctx.closePath();ctx.fill();
 }
 
+// One impact clock drives the roof, the expanding ring and all of its sparks.
+export function impactProgress(age,reduced){
+  const start=reduced?0:fallDuration;
+  return Math.min(1,Math.max(0,(age-start)/(arrivalDuration-start)));
+}
+
 export function drawArrival(ctx,[x,y],age,reduced){
   if((!reduced && age<fallDuration) || age>=arrivalDuration)return;
-  const life=Math.min(1,(arrivalDuration-age)/600);
-  const impact=reduced?1:Math.max(0,(age-fallDuration)/1000);
+  const progress=impactProgress(age,reduced);
+  const spread=reduced?.45:1-(1-progress)**3;
+  const fade=(1-progress)**2;
   ctx.save();
   ctx.translate(x,y);
-  ctx.globalAlpha=life;
+  ctx.globalAlpha=fade;
   ctx.globalCompositeOperation='lighter';
-  const glow=ctx.createRadialGradient(0,-10,0,0,-10,56);
+  const glow=ctx.createRadialGradient(0,-10,0,0,-10,76);
   glow.addColorStop(0,'#ffda8130');
-  glow.addColorStop(.48,'#ffb6434d');
+  glow.addColorStop(.42,'#ffb6436a');
   glow.addColorStop(1,'#ff982800');
   ctx.fillStyle=glow;
-  ctx.fillRect(-56,-66,112,112);
-  ctx.shadowColor='#ffb847';ctx.shadowBlur=9;
-  for(const offset of [0,.42]){
-    const wave=reduced?0:(impact+offset)%1;
-    ctx.globalAlpha=life*(1-wave)*.86;
-    ctx.beginPath();ctx.ellipse(0,0,30+wave*20,16+wave*11,0,0,Math.PI*2);
-    ctx.strokeStyle='#ffe3a5';ctx.lineWidth=1.8;ctx.stroke();
-    if(!impact || reduced)break;
-  }
+  ctx.fillRect(-76,-86,152,152);
+  ctx.shadowColor='#ffb847';ctx.shadowBlur=10;
+  const radius=26+55*spread;
+  ctx.globalAlpha=1-progress;
+  ctx.beginPath();ctx.ellipse(0,0,radius,radius*.53,0,0,Math.PI*2);
+  ctx.strokeStyle='#ffe3a5';ctx.lineWidth=3.2-2*spread;ctx.stroke();
   ctx.fillStyle='#fff0b8';
-  for(let i=0;i<12;i++){
-    const t=reduced?.3:(impact*1.25+i*.381)%1;
+  for(let i=0;i<14;i++){
     const angle=i*2.4;
-    const r=23+t*24;
-    ctx.globalAlpha=life*Math.sin(t*Math.PI);
-    glint(ctx,r*Math.cos(angle),-12+r*.7*Math.sin(angle)-t*10,3+i%4);
+    const r=24+spread*(37+7*(i%4));
+    glint(ctx,r*Math.cos(angle),-10+r*.68*Math.sin(angle)-spread*18,(5+i%5)*(1-progress));
   }
   ctx.restore();
 }

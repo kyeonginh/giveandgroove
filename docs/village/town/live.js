@@ -1,4 +1,4 @@
-import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,drawArrival,drawFlying} from './arrival.js?v=2';
+import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,drawFlying} from './arrival.js?v=3';
 import {preparedEnding} from './prepared-ending.js?v=4';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
@@ -492,7 +492,7 @@ function paint(t,ms=filmTime(t),capture=false) {
     const scale=b.scale??1;
     const params=[(b.src%town.columns)*tile,Math.floor(b.src/town.columns)*tile,tile,tile,x-tile*scale/2,y-67*scale-drop,tile*scale,tile*scale];
     if(joined && age<arrivalDuration){
-      const gain=motion.matches?1.4:1+Math.max(0,1-age/arrivalDuration)*(.9+.3*Math.cos(age/155));
+      const gain=1+(motion.matches?.4:1.1)*(1-impactProgress(age,motion.matches))**2;
       ctx.filter='brightness('+gain+')';
     }
     ctx.drawImage(settledScene.buildings,...params);

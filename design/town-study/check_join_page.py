@@ -36,7 +36,11 @@ with sync_playwright() as runner:
     if page.locator("#status").text_content() or not (closed or page.locator("#enter").is_enabled()):
         raise RuntimeError("Guest page did not open cleanly")
     if not closed:
-        page.locator("#enter").click()
+        page.get_by_role("button", name="Enter", exact=True).click()
+        page.wait_for_selector('#content[data-phase="start"] #enter:enabled')
+        assert not page.locator("#venue").evaluate(has_art)
+        assert not page.locator("#result").text_content()
+        page.get_by_role("button", name="Spin", exact=True).click()
         page.wait_for_selector('#content[data-phase="ready"] #place', timeout=12000)
         assert page.locator("#reroll").is_visible()
         assert page.locator("#venue").evaluate(has_art)

@@ -9,8 +9,8 @@
 <link rel="preload" as="image" href="join/snow-globe.webp">
 <link rel="preload" as="image" href="join/venues.webp?v=2">
 <link rel="stylesheet" href="event.css?v=3">
-<link rel="stylesheet" href="join/reel.css?v=9">
-<script src="config.js"></script><script type="module" src="app.js?v=11"></script>
+<link rel="stylesheet" href="join/reel.css?v=10">
+<script src="config.js"></script><script type="module" src="app.js?v=12"></script>
 </head>
 <body data-page="join" class="reel">
 <main>
@@ -28,6 +28,7 @@
 <section id="content" hidden>
 <div class="globe-frame">
   <img class="globe" src="join/snow-globe.webp" width="1254" height="1254" alt="">
+  <div class="lamplight" aria-hidden="true"></div>
   <div class="glass">
     <canvas aria-hidden="true" width="800" height="800" id="venue"></canvas>
   </div>
@@ -38,7 +39,7 @@
   <small id="hint" lang="ko"></small>
 </div>
 <div class="reel-actions">
-  <button class="primary" id="enter" disabled>Spin</button>
+  <button class="primary" id="enter" disabled>Enter</button>
   <button class="primary" id="place" hidden>Add to Village</button>
   <button id="reroll" hidden>
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9a8.5 8.5 0 1 0 .1 5M20 3v6h-6"/></svg>
