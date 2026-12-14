@@ -247,6 +247,27 @@ def check_entry_fallback(browser, base):
     print("Guest script retry, HTTP fallback, submission and receipt restoration passed")
 
 
+def check_screen_mode(screen):
+    screen.bring_to_front()
+    expect(screen.locator(".screen-label")).to_have_text("SCREEN")
+    expect(screen.locator(".hint kbd")).to_have_text("F5")
+    expect(screen.locator(".hint")).to_be_visible()
+    assert not screen.evaluate("!!document.fullscreenElement")
+    wall = screen.frame_locator("#wall")
+    screen.evaluate("window.initialWall = document.querySelector('#wall').contentDocument")
+    for focus_wall in (False, True):
+        if focus_wall:
+            wall.locator("#town").click(force=True)
+            assert screen.evaluate("document.activeElement.id === 'wall'")
+        screen.keyboard.press("F5")
+        screen.wait_for_function("document.fullscreenElement?.id === 'projection'")
+        screen.keyboard.press("F5")
+        screen.keyboard.press("Escape")
+        screen.wait_for_function("!document.fullscreenElement")
+        assert screen.evaluate("window.initialWall === document.querySelector('#wall').contentDocument")
+        expect(screen.locator(".hint")).to_be_visible()
+
+
 def check_pages(browser, base, password):
     errors = []
 
@@ -270,6 +291,8 @@ def check_pages(browser, base, password):
     payment = open_page("payment", "staff")
     expect(admin.locator("#health")).to_contain_text("송출 중", timeout=30000)
     expect(admin.locator("#preview")).to_be_visible()
+    check_screen_mode(screen)
+    admin.bring_to_front()
     admin.locator("#qr").click()
     assert admin.locator("#join-link").get_attribute("href") == base + "enter/"
     admin.locator("#qr-modal button").click()
