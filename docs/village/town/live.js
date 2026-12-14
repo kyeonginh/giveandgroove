@@ -1,5 +1,5 @@
 import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,drawFlying} from './arrival.js?v=3';
-import {preparedEnding} from './prepared-ending.js?v=5';
+import {preparedEnding} from './prepared-ending.js?v=6';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';

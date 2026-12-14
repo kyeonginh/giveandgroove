@@ -38,6 +38,8 @@ function drawCredits(ctx,credits){
 }
 
 export function preparedEnding({stage,key,duration,assets,begin,render,finish,snapshot}){
+  // Preview films belong to this tab and must never replace the projection's saved film.
+  const persist=!new URLSearchParams(location.search).has('preview');
   const prepare=document.querySelector('#prepare-ending'),play=document.querySelector('#play-prepared');
   const status=document.querySelector('#prepare-status'),video=document.querySelector('#prepared-video');
   const hold=document.querySelector('#prepare-still'),credits=document.querySelector('#credits');
@@ -131,6 +133,7 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish,sn
     ready=true;play.disabled=false;status.dataset.progress='100';notify(message+' 100%');
   }
   async function restore(){
+    if(!persist)return;
     const token=revision;
     try{
       const item=await storedFilm();
@@ -159,10 +162,12 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish,sn
       controller.signal.throwIfAborted();
       progress(99,'재생 확인 중');
       if(!await load(blob,token))return;
-      progress(99,'영상 저장 중');
       let message='준비 완료';
-      try{await storedFilm({key:signature,blob});}
-      catch{message='준비 완료 (이 탭에서 재생 가능)';}
+      if(persist){
+        progress(99,'영상 저장 중');
+        try{await storedFilm({key:signature,blob});}
+        catch{message='준비 완료 (이 탭에서 재생 가능)';}
+      }
       if(token===revision){leaveRender();markReady(message);}
     }catch(error){
       if(token!==revision)return;

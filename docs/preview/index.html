@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="menu/design.css">
 <link rel="preload" href="join/fonts/village-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="preview/studio.css">
-<script type="module" src="preview.js?v=1"></script>
+<script type="module" src="preview.js?v=2"></script>
 </head>
 <body class="studio">
 <main hidden>
@@ -21,23 +21,28 @@
   </header>
   <div class="desk">
     <section class="handset" aria-label="관객 입장">
-      <div class="phone"><iframe id="phone" title="관객 입장 휴대폰"></iframe></div>
+      <div class="phone"><iframe width="390" height="844" id="phone" title="관객 입장 휴대폰"></iframe></div>
       <button id="next">새 관객으로 시작</button>
     </section>
     <section class="television" aria-label="송출 화면">
       <iframe id="display" title="마을 스크린"></iframe>
       <div class="strip"><span id="notice" role="status">마을을 불러오고 있어요…</span>
-        <button id="expand" aria-label="스크린 확대" title="스크린 확대">⛶</button>
+        <button id="expand" aria-label="스크린 확대" title="스크린 확대">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/>
+          </svg>
+        </button>
       </div>
     </section>
     <section class="equipment" aria-label="preview 관리">
       <div class="toolbar"><h2>관리자</h2>
-        <button id="sample">예시 마을</button><button id="reset">초기화</button>
+        <button id="reset">초기화</button>
       </div>
       <div id="levels"></div>
       <div class="toolbar film">
-        <button id="play" class="primary" disabled>엔딩 재생</button>
-        <button id="stop" disabled>정지</button>
+        <button id="prepare" class="primary" disabled>엔딩 준비</button>
+        <button id="play" disabled>엔딩 재생</button>
+        <button id="stop" hidden>정지</button>
         <span id="time">0:00 / 0:48</span>
       </div>
     </section>

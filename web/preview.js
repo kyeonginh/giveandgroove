@@ -4,7 +4,6 @@ import {setupEntry} from './entry.js';
 import {fields,units,summarize} from './round.js';
 
 const el=id=>document.getElementById(id);
-const sample={guests:160,sales:125,gifts:55};
 const limits={guests:400,sales:300,gifts:150};
 
 function setupPhone(){
@@ -16,7 +15,7 @@ function setupPhone(){
   document.querySelector('.brand').removeAttribute('href');
   el('connection').textContent='';
   session.render=setupEntry({
-    uid:'visitor',state:()=>session,canWrite:()=>true,
+    uid:'visitor',state:()=>session,canWrite:()=>!session.phone.inert,
     status:message=>{el('status').textContent=message;},
     fail:()=>{el('status').textContent='이미지를 불러오지 못했어요. 새로고침해 주세요.';},
     submit:session.submit
@@ -26,12 +25,17 @@ function setupPhone(){
 // Only this tab and its own phone share the sample log. Neither frame starts Firebase.
 function setupStudio(){
   const display=el('display'),phone=el('phone');
+  // Keep the entry page at phone resolution, including its fixed-size controls.
+  const fitPhone=new ResizeObserver(([box])=>{
+    phone.style.transform='scale('+box.contentRect.width/phone.width+')';
+  });
+  fitPhone.observe(phone.parentElement);
   const screen=id=>display.contentDocument.getElementById(id);
-  let wall,records=[],totals;
+  let wall,records=[],totals,lastStatus;
   const session=window.previewSession={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){
-      if(session.summary.entry)return false;
+      if(phone.inert || session.summary.entry)return false;
       session.summary.entry={pick};
       record('guests','join',1,pick);
       return true;
@@ -42,12 +46,17 @@ function setupStudio(){
     session.summary.entry=null;
     session.render?.();
   }
+  function showLevel(field,value){
+    const range=el(field);
+    range.style.setProperty('--progress',100*range.value/range.max+'%');
+    el(field+'-total').textContent=value+units[field];
+  }
   function render(first=false){
     const summary=summarize(records);
     totals=summary.totals;
     for(const field of Object.keys(fields)){
       el(field).value=totals[field];
-      el(field+'-total').textContent=totals[field]+units[field];
+      showLevel(field,totals[field]);
       el(field+'-minus').disabled=!totals[field];
     }
     if(!wall)return;
@@ -57,17 +66,12 @@ function setupStudio(){
       (totals.guests>limits.guests?'입장 완료! 마을이 가득 찼어요':venues[event.pick].name+' 도착!'):
       fields[event.field]+' '+totals[event.field]+units[event.field];
   }
-  function stop(){
-    if(wall && !screen('stop-ending').disabled)screen('stop-ending').click();
-  }
   function record(field,action,value,pick){
-    stop();
     records.push({field,action,value,pick,at:records.length});
     render();
   }
-  function reset(values){
-    stop();
-    records=Object.keys(fields).map((field,at)=>({field,action:'set',value:values[field]??0,at}));
+  function reset(){
+    records=[];
     next();
     render(true);
   }
@@ -75,20 +79,19 @@ function setupStudio(){
   for(const [field,label] of Object.entries(fields)){
     const level=document.createElement('div');
     level.className='level';
-    level.innerHTML=`<label for="${field}">${label}<output id="${field}-total" for="${field}"></output></label>
-      <input id="${field}" type="range" min="0" max="${limits[field]}">
+    level.innerHTML=`<div class="reading"><label for="${field}">${label}</label><output id="${field}-total" for="${field}"></output></div>
       <div class="stepper">
         <button id="${field}-minus" aria-label="${label} 1 감소">−</button>
+        <input id="${field}" type="range" min="0" max="${limits[field]}">
         <button id="${field}-plus" aria-label="${label} 1 추가">+</button>
       </div>`;
     el('levels').append(level);
-    el(field).oninput=()=>{el(field+'-total').textContent=el(field).value+units[field];};
+    el(field).oninput=()=>showLevel(field,el(field).value);
     el(field).onchange=()=>record(field,'set',Number(el(field).value));
     el(field+'-plus').onclick=()=>record(field,'add',1);
     el(field+'-minus').onclick=()=>record(field,'add',-1);
   }
-  el('reset').onclick=()=>reset({});
-  el('sample').onclick=()=>reset(sample);
+  el('reset').onclick=reset;
   el('next').onclick=next;
   function expand(open){
     display.parentElement.classList.toggle('large',open);
@@ -100,13 +103,32 @@ function setupStudio(){
   el('expand').onclick=()=>expand(!display.parentElement.classList.contains('large'));
   window.onkeydown=e=>{if(e.key==='Escape')expand(false);};
   function updateFilm(){
-    const playing=!screen('pause-ending').disabled;
-    el('play').textContent=playing?'일시정지':screen('stop-ending').disabled?'엔딩 재생':'다시 재생';
-    el('stop').disabled=screen('stop-ending').disabled;
-    el('time').textContent=screen('ending-time').textContent+' / 0:48';
+    const {ready,preparing,watching,playing,status,progress}=wall.report();
+    const locked=preparing || watching;
+    if(phone.inert!==locked){
+      phone.inert=locked;
+      el('levels').inert=locked;
+      el('reset').disabled=el('next').disabled=locked;
+      if(!locked)session.render?.();
+    }
+    el('prepare').hidden=watching;
+    el('prepare').textContent=preparing?'준비 취소':ready?'다시 준비':'엔딩 준비';
+    el('prepare').classList.toggle('primary',!ready && !preparing);
+    el('play').disabled=!ready;
+    el('play').classList.toggle('primary',ready);
+    el('play').textContent=playing?'일시정지':watching?'다시 재생':'엔딩 재생';
+    el('stop').hidden=!watching;
+    const seconds=watching?Math.floor(screen('prepared-video').currentTime):0;
+    el('time').textContent=preparing || (ready && !watching)
+      ?progress+'%':'0:'+String(seconds).padStart(2,'0')+' / 0:48';
+    if(status!==lastStatus){
+      el('notice').textContent=status;
+      lastStatus=status;
+    }
   }
-  el('play').onclick=()=>screen(screen('pause-ending').disabled?'play-ending':'pause-ending').click();
-  el('stop').onclick=stop;
+  el('prepare').onclick=()=>wall.command('prepare');
+  el('play').onclick=()=>wall.command(wall.report().playing?'pause':'play');
+  el('stop').onclick=()=>wall.command('stop');
   display.onload=async()=>{
     wall=await display.contentWindow.villageWall;
     if(!wall){
@@ -115,13 +137,13 @@ function setupStudio(){
     }
     display.contentWindow.addEventListener('keydown',window.onkeydown);
     const observer=new MutationObserver(updateFilm);
-    observer.observe(screen('ending-time'),{childList:true});
-    for(const id of ['pause-ending','stop-ending'])observer.observe(screen(id),{attributeFilter:['disabled']});
-    updateFilm();
-    el('play').disabled=false;
+    observer.observe(screen('prepare-status'),{childList:true,attributeFilter:['data-progress']});
+    observer.observe(screen('stage'),{attributeFilter:['class']});
+    for(const name of ['play','pause','ended','timeupdate'])screen('prepared-video').addEventListener(name,updateFilm);
+    el('prepare').disabled=false;
     render(true);
   };
-  reset(sample);
+  reset();
   document.querySelector('main').hidden=false;
   display.src='village/town/?wall=1&preview=1';
   phone.src='enter/?preview=1';
