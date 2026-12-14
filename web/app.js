@@ -67,7 +67,7 @@ async function operation(task) {
 }
 
 function subscribe(user,role) {
-  el('content').hidden=false;
+  if(!guest)el('content').hidden=false;
   if(guest) setupEntry(user);
   else if(page==='admin') setupAdmin(user,role);
   else if(page==='screen') setupScreen();
@@ -123,38 +123,61 @@ function setupEntry(user) {
   const reel=createReel(el('venue'));
   const storageKey='give-groove.pick.'+room;
   let key,choice,rolling=false,pending=false,loaded=false;
-  function restore(id){
+  const content=el('content');
+  function readPick(){
     try{
       const saved=JSON.parse(localStorage.getItem(storageKey));
-      if(saved?.id===id && Number.isInteger(saved.pick) && venues[saved.pick])return saved.pick;
+      if(saved?.id?.startsWith(user.uid+'/') && Number.isInteger(saved.pick) && venues[saved.pick])return saved;
     }catch{} // Storage may be unavailable in embedded QR browsers.
     return null;
   }
+  function savePick(pick,done){
+    receipt={id:key,pick,done};
+    try{localStorage.setItem(storageKey,JSON.stringify(receipt));}catch{}
+  }
 
+  // A confirmed receipt can be painted before the database connects. It never
+  // authorizes a write. Wait for the live round and entry before showing controls.
+  let receipt=readPick();
   render=()=>{
     const id=control && [user.uid,control.round,control.gate].join('/');
     if(id!==key){
       key=id;
       reel.stop();
-      el('content').classList.remove('launch');
+      content.classList.remove('launch');
       rolling=pending=false;
-      choice=restore(id);
+      receipt=readPick();
+      if(receipt && receipt.id!==key){
+        receipt=null;
+        try{localStorage.removeItem(storageKey);}catch{}
+      }
+      choice=receipt?.pick??null;
       status('');
     }
-    const entry=summary?.entry;
+    const cached=!summary && receipt?.done;
+    const entry=cached?receipt:summary?.entry;
+    if(!entry && (!summary || !loaded)){
+      content.hidden=true;
+      return;
+    }
     if(entry && rolling){reel.stop();rolling=false;}
     const complete=entry && !pending;
     const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':'start';
     const locked=!loaded || !summary || !canWrite() || rolling || pending || Boolean(entry);
-    el('content').dataset.phase=phase;
-    el('content').toggleAttribute('data-closed',Boolean(control?.closed));
+    content.dataset.phase=phase;
+    content.toggleAttribute('data-closed',Boolean(control?.closed));
     spin.hidden=phase!=='start' && !rolling;
     place.hidden=phase!=='ready' && !pending;
     again.hidden=phase!=='ready';
     spin.disabled=again.disabled=place.disabled=locked;
     spin.textContent=rolling?'Spinning…':'Spin';
     place.textContent=pending?'Adding…':'Add to Village';
-    if(loaded && !rolling)reel.show(entry?.pick??choice??undefined);
+    if(complete){
+      if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
+      reel.caption(entry.pick);
+    }else if(loaded && !rolling){
+      reel.show(choice??undefined);
+    }
 
     let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
     if(complete){
@@ -175,8 +198,12 @@ function setupEntry(user) {
     }
     el('instruction').textContent=message;
     el('hint').textContent=hint;
+    content.hidden=false;
   };
-  reel.ready.then(()=>{loaded=true;render();}).catch(error=>fail(error,'이미지'));
+  render();
+  reel.ready.then(()=>{loaded=true;render();}).catch(error=>{
+    if(content.dataset.phase!=='done')fail(error,'이미지');
+  });
   spin.onclick=again.onclick=()=>{
     if(spin.disabled)return;
     rolling=true;
@@ -185,7 +212,7 @@ function setupEntry(user) {
     reel.spin(pick=>{
       choice=pick;
       rolling=false;
-      try{localStorage.setItem(storageKey,JSON.stringify({id:key,pick}));}catch{}
+      savePick(pick,false);
       render();
     });
   };
@@ -199,7 +226,7 @@ function setupEntry(user) {
     try{
       await set(target,{field:'guests',action:'join',value:1,pick:choice,at:serverTimestamp(),owner:user.uid});
       // A restored entry or another tab winning the write must not replay the launch.
-      if(key===submitted)el('content').classList.add('launch');
+      if(key===submitted)content.classList.add('launch');
     }catch(error){
       const existing=await once(target).catch(()=>null);
       if(!existing && key===submitted)fail(error);

@@ -175,10 +175,24 @@ def check_pages(browser, base, password):
         window.labels = new Set();
         new MutationObserver(() => window.labels.add(el.textContent)).observe(el, {childList:true});
     }""")
+    phone.locator("#venue").evaluate("""canvas => {
+        const ctx = canvas.getContext('2d');
+        const draw = ctx.drawImage.bind(ctx);
+        window.rollingFrames = [];
+        ctx.drawImage = (image, ...args) => {
+          if (canvas.closest('#content').dataset.phase === 'rolling') {
+            window.rollingFrames.push([image.naturalWidth, ctx.imageSmoothingEnabled]);
+          }
+          draw(image, ...args);
+        };
+    }""")
     phone.get_by_role("button", name="Spin", exact=True).click()
     expect(phone.locator("#place")).to_be_hidden()
     expect(phone.locator("#place")).to_be_visible(timeout=10000)
     assert phone.evaluate("window.labels.size") > 1
+    frames = phone.evaluate("window.rollingFrames")
+    assert any(width == 640 for width, _ in frames)
+    assert all(width and smooth for width, smooth in frames)
     assert phone.locator("#result [lang=ko]").text_content()
     previous = phone.locator("#result").text_content()
     phone.locator("#reroll").click()
@@ -198,8 +212,18 @@ def check_pages(browser, base, password):
     expect(phone.locator("#instruction")).to_contain_text("Added to the village")
     expect(other_tab.locator("#result")).to_have_text(result)
     expect(wall.locator("#town")).to_have_attribute("data-arrival", str(pick), timeout=10000)
+    # Even a single intermediate start/ready frame on reload is visible on a phone.
+    phone.add_init_script("""window.firstPhases = [];
+        new MutationObserver(() => {
+            const panel = document.getElementById('content');
+            if (panel && !panel.hidden) window.firstPhases.push(panel.dataset.phase);
+        }).observe(document, {subtree:true, childList:true, attributes:true,
+                             attributeFilter:['hidden','data-phase']});""")
     phone.reload()
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "done")
     expect(phone.locator("#result")).to_have_text(result)
+    assert not phone.locator("#content").evaluate("el => el.classList.contains('launch')")
+    assert set(phone.evaluate("window.firstPhases")) == {"done"}
     expect(phone.locator("#venue")).to_have_css("opacity", "0")
     for selector in ("#enter", "#reroll", "#place"):
         expect(phone.locator(selector)).to_be_hidden()

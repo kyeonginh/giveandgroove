@@ -92,7 +92,9 @@ export function createReel(canvas){
   const ready=strip.decode().then(()=>{bases=measureBases(strip);});
   const ground=size*.9375;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame,timer,detail,selected,current,labelled;
+  let frame,timer,current,labelled,preparing;
+  const tiles=new Map();
+  ctx.imageSmoothingQuality='high';
   const label=document.getElementById('result');
   function caption(pick){
     if(pick===labelled)return;
@@ -100,47 +102,42 @@ export function createReel(canvas){
     labelVenue(label,pick);
   }
   function preload(pick){
-    if(selected===pick)return;
-    selected=pick;
-    const img=detail=new Image();
-    img.src='join/tiles/'+pick+'.webp?v=2';
-    img.decode().then(()=>{
-      if(detail===img && !frame && current===pick)show(pick);
-    }).catch(()=>{}); // The small reel is also a fallback on a slow connection.
+    if(!tiles.has(pick)){
+      const img=new Image();
+      img.src='join/tiles/'+pick+'.webp?v=2';
+      // Retain only this spin's full-size tiles. The strip covers slow or failed requests.
+      tiles.set(pick,{img,ready:img.decode().catch(()=>{})});
+    }
+    return tiles.get(pick);
   }
-  // Downsample only the moving tile, leaving the globe, text and settled art sharp.
-  const pixel=document.createElement('canvas');
-  pixel.width=pixel.height=64;
-  const low=pixel.getContext('2d');
-  low.imageSmoothingQuality='high';
-  function rollTile(pick,offset){
-    const cell=strip.naturalWidth/8,width=size*.645;
-    low.clearRect(0,0,pixel.width,pixel.height);
-    low.drawImage(strip,pick%8*cell,Math.floor(pick/8)*cell,cell,cell,0,0,pixel.width,pixel.height);
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(pixel,(size-width)/2,ground+offset-bases[pick]*width,width,width);
-    ctx.imageSmoothingEnabled=true;
-  }
-  function draw(pick){
-    const width=size*.76,x=(size-width)*.5,top=ground-bases[pick]*width;
-    if(pick===selected && detail.complete && detail.naturalWidth){
-      ctx.drawImage(detail,x,top,width,width);
+  function draw(pick,width=size*.76,offset=0){
+    const x=(size-width)/2,top=ground+offset-bases[pick]*width;
+    const img=tiles.get(pick)?.img;
+    if(img?.complete && img.naturalWidth){
+      ctx.drawImage(img,x,top,width,width);
     }else{
       const cell=strip.naturalWidth/8;
       ctx.drawImage(strip,(pick%8)*cell,Math.floor(pick/8)*cell,cell,cell,x,top,width,width);
     }
   }
   function show(pick=24){
-    preload(pick);
-    current=pick;
+    if(current!==pick){
+      current=pick;
+      const tile=preload(pick);
+      tile.ready.then(()=>{
+        if(!frame && !preparing && current===pick && labelled===pick && tile.img.naturalWidth)show(pick);
+      });
+    }
     caption(pick);
     ctx.clearRect(0,0,size,size);
     draw(pick);
   }
   function stop(){
+    preparing=null;
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     frame=null;
+    for(const id of tiles.keys())if(id!==current)tiles.delete(id);
   }
   function spin(done){
     sound.enable();
@@ -151,16 +148,28 @@ export function createReel(canvas){
       reel.push(next);
     }
     const pick=reel.at(-1);
-    preload(pick);
-    let start=performance.now(),step=0;
+    const needed=new Set(reel);
+    let start,step=0;
     function finish(){
-      stop();
       show(pick);
+      stop();
       if(!document.hidden)sound.tick(true);
       done(pick);
     }
-    // Webviews may suspend animation frames while a QR tab is in the background.
-    timer=setTimeout(finish,delays.reduce((sum,delay)=>sum+delay,0)+200);
+    if(reduced.matches)return finish();
+    // Decode the actual 640px frames before the first tick, with a bounded wait
+    // so a slow connection cannot stall the reel. stop() invalidates this run.
+    function begin(){
+      if(preparing!==begin)return;
+      preparing=null;
+      clearTimeout(timer);
+      start=performance.now();
+      timer=setTimeout(finish,delays.reduce((sum,delay)=>sum+delay,0)+200);
+      frame=requestAnimationFrame(animate);
+    }
+    preparing=begin;
+    timer=setTimeout(begin,600);
+    Promise.all([...needed].map(id=>preload(id).ready)).then(begin);
     function animate(t){
       if(reduced.matches)return finish();
       const lastStep=step;
@@ -173,11 +182,10 @@ export function createReel(canvas){
       const travel=duration<100?progress:progress*progress*(3-2*progress);
       ctx.clearRect(0,0,size,size);
       caption(reel[step+(travel>=.5?1:0)]);
-      rollTile(reel[step],travel*size);
-      rollTile(reel[step+1],(travel-1)*size);
+      draw(reel[step],size*.645,travel*size);
+      draw(reel[step+1],size*.645,(travel-1)*size);
       frame=requestAnimationFrame(animate);
     }
-    frame=requestAnimationFrame(animate);
   }
-  return {show,spin,stop,ready};
+  return {show,spin,stop,ready,caption};
 }

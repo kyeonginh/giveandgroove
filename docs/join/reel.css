@@ -26,6 +26,10 @@ body.reel[data-page] {
 .reel header img {width:clamp(118px,19svh,162px)}
 .reel #mode {position:absolute;left:0;font-size:12px;color:var(--gold)}
 .reel #connection {position:absolute;top:100%;z-index:1;color:#ffe7b3;font-size:.8rem;background:#04261d}
+/* Avoid a centered header or reconnect notice flashing during a quick restore. */
+.reel main:has(#content[hidden]):has(#status:empty) header,
+.reel #connection:not(:empty) {animation:waiting 1.5s step-end}
+@keyframes waiting {from{visibility:hidden}to{visibility:visible}}
 .reel #sound {
   position:absolute;right:-6px;width:44px;height:44px;padding:0;
   display:grid;place-items:center;border:0;background:none;color:inherit;
