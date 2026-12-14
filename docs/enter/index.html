@@ -10,10 +10,11 @@
 <link rel="preload" as="image" href="join/venues.webp?v=2">
 <link rel="stylesheet" href="event.css?v=5">
 <link rel="stylesheet" href="join/reel.css?v=12">
-<script src="config.js"></script><script type="module">
+<script type="module">
 if (new URLSearchParams(location.search).has('preview')) {
-  await import('./preview.js?v=1');
+  await import('./preview.js?v=3');
 } else {
+  await import('./config.js');
   await import('./app.js?v=16');
 }
 </script>
@@ -32,6 +33,14 @@ if (new URLSearchParams(location.search).has('preview')) {
 <p id="status" role="status" lang="ko"></p>
 <button id="retry" hidden>다시 시도 (Retry)</button>
 <section id="content" hidden>
+<script>
+if (new URLSearchParams(location.search).has('preview')) {
+  document.getElementById('connection').textContent='';
+  const content=document.getElementById('content');
+  content.dataset.phase='welcome';
+  content.hidden=false;
+}
+</script>
 <div class="globe-frame">
   <img class="globe" src="join/snow-globe.webp" width="1254" height="1254" alt="">
   <div class="lamplight" aria-hidden="true"></div>

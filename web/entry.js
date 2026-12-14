@@ -51,7 +51,7 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false}
     }
     const cached=!summary && receipt?.done;
     const entry=cached?receipt:summary?.entry;
-    if(!entry && (!summary || !loaded)){
+    if(!entry && (!summary || (persist && !loaded))){
       content.hidden=true;
       return;
     }
@@ -59,13 +59,13 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false}
     const complete=entry && !pending;
     const emptyPhase=lightingTimer?'lighting':opened?'start':'welcome';
     const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':emptyPhase;
-    const locked=!loaded || !summary || !canWrite() || rolling || pending || Boolean(entry);
+    const locked=!summary || !canWrite() || rolling || pending || Boolean(entry);
     content.dataset.phase=phase;
     content.toggleAttribute('data-closed',Boolean(control?.closed));
     power.disabled=locked || phase==='lighting' || phase==='ready';
     power.setAttribute('aria-pressed',String(phase!=='welcome'));
     el('power-label').textContent=phase==='welcome'?'Enter':'On';
-    spin.disabled=locked || (phase!=='start' && phase!=='ready');
+    spin.disabled=!loaded || locked || (phase!=='start' && phase!=='ready');
     el('spin-label').textContent=rolling?'Spinning…':choice!=null?'Spin Again':'Spin';
     reel.allowLift(phase==='ready' && !locked,pending);
     if(complete){
