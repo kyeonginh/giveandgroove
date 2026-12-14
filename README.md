@@ -1,12 +1,17 @@
-# Interaction Tree
+# Give & Groove
 
-## Give & Groove 행사 운영
+## 행사 운영
 
-GitHub Pages는 `docs/`를 게시합니다. 운영 페이지는 Firebase Authentication과 Realtime Database를 사용합니다.
+`main`의 `docs/`가 배포 폴더입니다. [GitHub Pages](https://kyeonginh.com/giveandgroove/)에서 확인할 수 있습니다. 사이트 첫 화면에서 **행사 운영**을 펼치면 관리·송출·기록 화면이 열립니다.
+
+- **Firebase** 프로젝트 이름은 `giveandgroove`, 웹 앱 닉네임은 `giveandgroove-web`입니다. 프로젝트 ID는 `interaction-tree`로 유지합니다. 로그인 계정과 집계는 기존 Authentication 및 Realtime Database를 사용합니다.
+- **Cloudflare Pages**에 연결할 때는 프로젝트 이름 `giveandgroove`, 브랜치 `main`, 프레임워크 `None`, 빌드 명령 `exit 0`, 출력 폴더 `docs`를 사용합니다. 배포 후 실제로 발급된 주소를 확인하세요.
+- **주소 변경** 후에는 최종 주소에서 관리자 화면을 열어 입장 QR을 다시 저장하고 운영진 링크도 교체합니다. 도메인이 달라지면 같은 기기에서도 익명 로그인 정보가 공유되지 않아 중복 입장이 가능합니다. 한 행사에서는 하나의 도메인만 안내하세요.
+- **배포 점검** 워크플로는 기본적으로 현재 저장소 이름에 맞춘 GitHub Pages 주소를 사용합니다. Cloudflare 전환 후에는 GitHub Actions 저장소 변수 `EVENT_SITE_URL`을 확인된 사이트 기본 주소로 설정합니다(예시 `https://giveandgroove.pages.dev`).
 
 1. Firebase Authentication에서 익명과 이메일/비밀번호 로그인을 켭니다. **Realtime Database → 규칙**에 [규칙 파일](database.rules.json)을 게시합니다. 기존에 별도 설정한 경로가 있으면 병합합니다. CLI에서는 `firebase deploy --only database --project interaction-tree`를 사용합니다. GitHub Pages와 DB 규칙은 따로 배포합니다.
-2. **최초 총관리자**는 기존 이메일 로그인 계정으로 `roles/<UID>` 값이 `admin`이면 그대로 사용합니다. 처음 설정할 때는 [회원가입](https://kyeonginh.com/interaction_tree/admin/#signup) 후 인증 메일의 링크를 열고 돌아와 승인 신청을 누릅니다. ‘최초 총관리자 설정’에서 내 UID를 복사해 Firebase 데이터의 `roles` 아래 키로 넣고 문자열 값 `admin`을 저장합니다. 익명 UID에 운영 권한을 부여하지 마세요.
-3. [행사 관리](https://kyeonginh.com/interaction_tree/admin/)에서 로그인하고 송출 화면을 열어 로그인합니다. 송출 PC에서는 송출 탭을 별도 창으로 열어 전체 화면에 두고 절전 모드를 해제합니다. 관리자 창에서 약 2초마다 오는 상태 신호와 약 4초마다 갱신되는 미리보기를 확인합니다. 송출은 한 대를 기준으로 합니다.
+2. **최초 총관리자**는 기존 이메일 로그인 계정으로 `roles/<UID>` 값이 `admin`이면 그대로 사용합니다. 처음 설정할 때는 [회원가입](https://kyeonginh.com/giveandgroove/admin/#signup) 후 인증 메일의 링크를 열고 돌아와 승인 신청을 누릅니다. ‘최초 총관리자 설정’에서 내 UID를 복사해 Firebase 데이터의 `roles` 아래 키로 넣고 문자열 값 `admin`을 저장합니다. 익명 UID에 운영 권한을 부여하지 마세요.
+3. [행사 관리](https://kyeonginh.com/giveandgroove/admin/)에서 로그인하고 송출 화면을 열어 로그인합니다. 송출 PC에서는 송출 탭을 별도 창으로 열어 전체 화면에 두고 절전 모드를 해제합니다. 관리자 창에서 약 2초마다 오는 상태 신호와 약 4초마다 갱신되는 미리보기를 확인합니다. 송출은 한 대를 기준으로 합니다.
 4. **입장 QR**을 저장해 안내문에 넣습니다. QR은 고정 주소 `join/`으로 연결됩니다. 예전 리허설 주소는 만료되어 행사에 연결되지 않습니다. 리허설용 QR을 인쇄했다면 관리 화면에서 새로 저장해 교체하세요. 운영 기록을 남기지 않는 테스트는 로컬 에뮬레이터에서 진행합니다.
 5. 행사 종료 시 **집계 마감 → 엔딩 준비 → 100% 완료 후 재생** 순서로 진행합니다. 마감하면 QR 입장과 모든 수치 입력이 잠깁니다. 송출 브라우저의 별도 화면에서 영상을 만들며, 재생을 누를 때까지 관객에게는 마을이 계속 보입니다. 현장 장비의 성능에 따라 준비 시간이 달라지므로 독립된 마을 시뮬레이터에서 미리 측정합니다. 마감을 해제하려면 준비 중에는 취소를, 재생 중에는 정지를 먼저 누릅니다. 집계 수정 후에는 다시 마감하고 영상을 준비합니다.
 

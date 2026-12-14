@@ -1,5 +1,5 @@
 [Unit]
-Description=Interaction Tree FastAPI
+Description=Give & Groove FastAPI
 After=network.target
 
 [Service]

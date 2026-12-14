@@ -2,7 +2,7 @@
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
-app = FastAPI(title="Interaction Tree", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Give & Groove", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.get("/health")
@@ -18,7 +18,7 @@ def home() -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f5f0">
-<title>Interaction Tree · 준비 중</title>
+<title>Give &amp; Groove · 준비 중</title>
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; min-height: 100svh; background: #f6f5f0;
@@ -40,7 +40,7 @@ footer { padding-top: 24px; border-top: 1px solid #dcded5; display: flex;
 </head>
 <body>
 <main>
-<header class="brand">Interaction Tree</header>
+<header class="brand">Give &amp; Groove</header>
 <section aria-labelledby="title">
 <svg class="symbol" viewBox="0 0 68 68" fill="none" aria-hidden="true">
 <path d="M34 60V34M34 44L17 27M34 37L51 20" stroke="#365c42" stroke-width="2" stroke-linecap="round"/>
@@ -53,7 +53,7 @@ footer { padding-top: 24px; border-top: 1px solid #dcded5; display: flex;
 <h1 id="title">새로운 연결을<br>준비하고 있습니다.</h1>
 <p>지금은 사이트 공사 중입니다.<br>조금 더 나은 모습으로 곧 찾아뵙겠습니다.</p>
 </section>
-<footer><span>© Interaction Tree</span><span class="status"><span class="dot" aria-hidden="true"></span>준비 중</span></footer>
+<footer><span>© Give &amp; Groove</span><span class="status"><span class="dot" aria-hidden="true"></span>준비 중</span></footer>
 </main>
 </body>
 </html>"""

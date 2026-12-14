@@ -1,4 +1,5 @@
 """Open the published QR landing page once. Spin locally without adding a building or writing an event."""
+import os
 import re
 import shutil
 
@@ -13,11 +14,12 @@ def diagnostic(message):
             print("Firebase/asset error:", match.group(0))
 
 
+site = os.environ.get("EVENT_SITE_URL", "https://kyeonginh.com/giveandgroove").rstrip("/")
 with sync_playwright() as runner:
     browser = runner.chromium.launch(executable_path=shutil.which("google-chrome"))
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.on("console", diagnostic)
-    page.goto("https://kyeonginh.com/interaction_tree/join/", wait_until="domcontentloaded")
+    page.goto(site + "/join/", wait_until="domcontentloaded")
     try:
         page.wait_for_function("""() => document.getElementById('status').textContent ||
             !document.getElementById('enter').disabled ||

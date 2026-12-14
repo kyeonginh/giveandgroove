@@ -2,6 +2,8 @@ name: Check published village on mobile
 on: workflow_dispatch
 permissions:
   contents: read
+env:
+  EVENT_SITE_URL: ${{ vars.EVENT_SITE_URL || format('https://kyeonginh.com/{0}', github.event.repository.name) }}
 jobs:
   mobile:
     runs-on: ubuntu-latest
@@ -14,14 +16,14 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/village-test"
           "$RUNNER_TEMP/village-test/bin/pip" install playwright==1.56.0
-      - name: Check touch controls and tree ending on GitHub Pages
+      - name: Check touch controls and tree ending
         run: >
           "$RUNNER_TEMP/village-test/bin/python" design/town-study/check_mobile.py
-          "https://kyeonginh.com/interaction_tree/village/town/?revision=$GITHUB_SHA"
-      - name: Check full-screen projection and credit roll on GitHub Pages
+          "${EVENT_SITE_URL%/}/village/town/?revision=$GITHUB_SHA"
+      - name: Check full-screen projection and credit roll
         run: >
           "$RUNNER_TEMP/village-test/bin/python" design/town-study/check_projection.py
-          "https://kyeonginh.com/interaction_tree/village/town/?revision=$GITHUB_SHA"
+          "${EVENT_SITE_URL%/}/village/town/?revision=$GITHUB_SHA"
   prepared-ending:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -29,8 +31,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check the projection film and offline playback on GitHub Pages
+      - name: Check the projection film and offline playback
         run: |
           python3 -m venv "$RUNNER_TEMP/film-test"
           "$RUNNER_TEMP/film-test/bin/pip" install playwright==1.56.0
-          "$RUNNER_TEMP/film-test/bin/python" design/town-study/check_prepared_ending.py "https://kyeonginh.com/interaction_tree/village/town/?revision=$GITHUB_SHA"
+          "$RUNNER_TEMP/film-test/bin/python" design/town-study/check_prepared_ending.py "${EVENT_SITE_URL%/}/village/town/?revision=$GITHUB_SHA"
