@@ -1,5 +1,11 @@
 name: Check event screens with Firebase emulators
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      live_join:
+        type: boolean
+        description: Open live QR page once with anonymous login, without entering
+        default: false
 permissions:
   contents: read
 jobs:
@@ -28,3 +34,17 @@ jobs:
             curl --fail --silent --show-error --location --retry 3 "https://kyeonginh.com/interaction_tree/$route/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/page.html"
             cmp "$RUNNER_TEMP/page.html" "docs/$route/index.html"
           done
+
+  live-join:
+    if: inputs.live_join
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live anonymous sign-in and read access
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guest"
+          "$RUNNER_TEMP/guest/bin/pip" install playwright==1.56.0
+          "$RUNNER_TEMP/guest/bin/python" design/town-study/check_join_page.py
