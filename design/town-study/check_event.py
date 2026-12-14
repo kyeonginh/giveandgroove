@@ -179,6 +179,7 @@ def check_preview(browser, base):
     phone = page.frame_locator("#phone")
     wall = page.frame_locator("#display")
     expect(wall.locator("#guests-value")).to_have_text("0명", timeout=20000)
+    expect(phone.locator("header .page-label")).to_have_count(0)
     assert phone.locator("body").evaluate("() => innerWidth") == 390
     expect(page.locator("#play")).to_be_disabled()
     phone.locator("#enter").click()
@@ -294,7 +295,10 @@ def check_pages(browser, base, password):
         page.on("dialog", lambda dialog: dialog.accept())
         page.goto(base + route + "/")
         expect(page).to_have_url(base + route + "/")
-        expect(page.locator("header .page-label")).to_have_text(route.capitalize())
+        if route == "enter":
+            expect(page.locator("header .page-label")).to_have_count(0)
+        else:
+            expect(page.locator("header .page-label")).to_have_text(route.capitalize())
         if role:
             page.locator("#email").fill(role + "@example.test")
             page.locator("#password").fill(password)
