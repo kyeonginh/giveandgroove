@@ -175,6 +175,7 @@ def check_preview(browser, base):
     page.evaluate("localStorage.setItem('give-groove.pick.live','untouched')")
     page.get_by_role("link", name="preview").click()
     expect(page).to_have_url(base + "preview/")
+    expect(page.locator("header .page-label")).to_have_text("Preview")
     phone = page.frame_locator("#phone")
     wall = page.frame_locator("#display")
     expect(wall.locator("#guests-value")).to_have_text("0명", timeout=20000)
@@ -249,23 +250,39 @@ def check_entry_fallback(browser, base):
 
 def check_screen_mode(screen):
     screen.bring_to_front()
-    expect(screen.locator(".screen-label")).to_have_text("SCREEN")
-    expect(screen.locator(".hint kbd")).to_have_text("F5")
-    expect(screen.locator(".hint")).to_be_visible()
+    button = screen.get_by_role("button", name="전체화면", exact=True)
+    expect(button).to_be_visible()
     assert not screen.evaluate("!!document.fullscreenElement")
     wall = screen.frame_locator("#wall")
     screen.evaluate("window.initialWall = document.querySelector('#wall').contentDocument")
-    for focus_wall in (False, True):
-        if focus_wall:
+    for shortcut in (False, True):
+        if shortcut:
             wall.locator("#town").click(force=True)
             assert screen.evaluate("document.activeElement.id === 'wall'")
-        screen.keyboard.press("F5")
+            screen.keyboard.press("F5")
+        else:
+            button.click()
         screen.wait_for_function("document.fullscreenElement?.id === 'projection'")
         screen.keyboard.press("F5")
         screen.keyboard.press("Escape")
         screen.wait_for_function("!document.fullscreenElement")
         assert screen.evaluate("window.initialWall === document.querySelector('#wall').contentDocument")
-        expect(screen.locator(".hint")).to_be_visible()
+        expect(button).to_be_visible()
+
+    # An embedded browser may deny fullscreen even with a user gesture.
+    projection = screen.locator("#projection")
+    projection.evaluate("el => { el.requestFullscreen = () => Promise.reject(new Error('denied')) }")
+    for keyboard in (True, False):
+        button.click()
+        screen.wait_for_function("document.querySelector('#projection').classList.contains('expanded')")
+        assert projection.evaluate("el => el.offsetWidth === innerWidth && el.offsetHeight === innerHeight")
+        if keyboard:
+            screen.keyboard.press("Escape")
+        else:
+            screen.locator("#leave").click()
+        assert not projection.evaluate("el => el.classList.contains('expanded')")
+        assert screen.evaluate("window.initialWall === document.querySelector('#wall').contentDocument")
+    projection.evaluate("el => delete el.requestFullscreen")
 
 
 def check_pages(browser, base, password):
@@ -277,6 +294,7 @@ def check_pages(browser, base, password):
         page.on("dialog", lambda dialog: dialog.accept())
         page.goto(base + route + "/")
         expect(page).to_have_url(base + route + "/")
+        expect(page.locator("header .page-label")).to_have_text(route.capitalize())
         if role:
             page.locator("#email").fill(role + "@example.test")
             page.locator("#password").fill(password)
