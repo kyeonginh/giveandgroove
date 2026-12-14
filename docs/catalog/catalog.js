@@ -28,7 +28,7 @@ dialog.onclick=e=>{
   }
 };
 async function build(){
-  const manifest=await (await fetch('../village/assets/venues/manifest.json')).json();
+  const manifest=await (await fetch('../village/assets/venues/manifest.json?v=4')).json();
   const palette=document.createElement('div');
   palette.className='palette';
   for(const color of manifest.colorways){
@@ -67,7 +67,7 @@ async function build(){
         const button=document.createElement('button');
         const image=new Image(640,640);
         image.alt=garden?title:title+' '+color.name;
-        image.src='../join/tiles/'+pick+'.webp?v=3';
+        image.src='../join/tiles/'+pick+'.webp?v=4';
         const index=cards.push({image,title,color,venue})-1;
         button.onclick=()=>open(index);
         button.append(image);

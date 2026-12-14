@@ -199,7 +199,7 @@ function buildingLift(glass,reduced,place){
 export function createReel(canvas,button,place){
   const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks(canvas.ownerDocument.getElementById('sound'));
   const strip=new Image();
-  strip.src='join/venues.webp?v=3';
+  strip.src='join/venues.webp?v=4';
   let bases;
   const ready=strip.decode().then(()=>{bases=measureBases(strip);});
   const ground=size*.9375;
@@ -218,7 +218,7 @@ export function createReel(canvas,button,place){
   function preload(pick){
     if(!tiles.has(pick)){
       const img=new Image();
-      img.src='join/tiles/'+pick+'.webp?v=3';
+      img.src='join/tiles/'+pick+'.webp?v=4';
       // Retain only this spin's full-size tiles. The strip covers slow or failed requests.
       tiles.set(pick,{img,ready:img.decode().catch(()=>{})});
     }

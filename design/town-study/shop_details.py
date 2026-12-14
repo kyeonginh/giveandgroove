@@ -17,7 +17,8 @@ from venue_fit import frontage_bounds
 
 ROOT = Path(__file__).resolve().parents[2] / 'docs/village'
 LAYERS = ROOT / 'town/layers'
-HOLIDAY_ROLES = {'pine', 'spruce', 'snowcap', 'cranberry', 'gilt', 'cream', 'cedar', 'ivoryglass', 'goldglass'}
+HOLIDAY_ROLES = {'brick', 'slate', 'skylight', 'pastry', 'crust',
+                 'pine', 'spruce', 'snowcap', 'cranberry', 'gilt', 'cream', 'cedar', 'ivoryglass', 'goldglass'}
 DISPLAY_ROLES = HOLIDAY_ROLES | {'book_cover', 'book_paper', 'book_fold', 'bookmark', 'tray', 'batter',
                  'sear', 'skewer', 'broth', 'sauce', 'tteok'}
 STALLS = ('bungeoppang', 'eomuk', 'tteokbokki', 'hotteok')

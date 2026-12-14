@@ -340,7 +340,7 @@ export async function createLane(town,route,planters,bed,maskAtDepth,segments,ro
   for(const [index,b] of town.buildings.entries()){
     const [x,z,dx,dz]=b.frontage??[...world(b.p),0,1];
     if(x<route.at(0)[0]-2 || x>7 || z< -9 || z>16) continue;
-    jobs.push(model('../assets/venues/models/'+b.venue+'.glb?v=2').then(original=>{
+    jobs.push(model('../assets/venues/models/'+b.venue+'.glb?v=3').then(original=>{
       const obj=original.clone(true), finishes=[], [roof,wall]=colorways[b.colorway]??colorways.coral;
       obj.traverse(child=>{
         if(!child.isMesh)return;

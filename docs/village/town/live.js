@@ -30,7 +30,7 @@ const encoder=projection && new URLSearchParams(location.search).has('encoder');
 let actual,wallKey,wallScene,layoutRevision=0;
 let qrJoins=[],highlightUntil=-Infinity;
 const reelStrip=new Image();
-if(projection && !encoder)reelStrip.src='../../join/venues.webp?v=3';
+if(projection && !encoder)reelStrip.src='../../join/venues.webp?v=4';
 if(projection){
   document.body.classList.add('projection');
   stage.classList.add('expanded');
@@ -75,7 +75,7 @@ function prepareResidents(){
 function prepareLane(){
   if(!town)return;
   const revision=layoutRevision;
-  laneRequest??=import('./lane/street.js?v=20').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  laneRequest??=import('./lane/street.js?v=21').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     if(revision!==layoutRevision){view.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();return;}
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
     return view;

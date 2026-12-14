@@ -1,6 +1,6 @@
 """Bake sharp phone previews of the same 96 venue/colorway pairs as the wall.
 Run blender -b -t 4 -P design/town-study/render_reel.py from the repository root.
-Pass venue IDs after -- to refresh just those tiles and rebuild the strip.
+Pass venue IDs or venue/colorway pairs after -- to refresh just those tiles and rebuild the strip.
 """
 import json
 from pathlib import Path
@@ -114,7 +114,8 @@ with TemporaryDirectory() as temp:
     last = None
     files = []
     for index,tile in enumerate(venues):
-        if selected and tile['venue'] not in selected and (out / f'{index}.webp').is_file():
+        pair = tile['venue'] + '/' + tile['colorway']
+        if selected and tile['venue'] not in selected and pair not in selected and (out / f'{index}.webp').is_file():
             continue
         print('Reel tile', index, flush=True)
         if tile['venue'] != last:

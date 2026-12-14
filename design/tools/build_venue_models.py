@@ -26,6 +26,7 @@ PALETTE = dict(ground='AF7766', wall=base['wall'], roof=base['roof'], trim='F1C5
                velvet='BB3958', enamel='38897E', mulberry='895078', honey='E3A64C', snowball='ECE3D2', felt='302B2C', scarf='C73239', carrot='E5883E', wood_seat='A97855', gift_band='E9C788', parcel_red='C44448', parcel_pine='487362',
                tray='544039', batter='EAB164', sear='94522F', skewer='D8AB75',
                pine='164C3B', spruce='307357', cranberry='C91F34', gilt='F1A731',
+               brick='A85440', slate='382D32', skylight='548282', pastry='DD8133', crust='FFB450',
                cream='FFF0CF', snowcap='F8F4ED', cedar='7A4432', broth='93613A', sauce='CB492D', tteok='FFE0A0')
 vertices, faces, slots = [], [], []
 materials = {}
@@ -211,6 +212,125 @@ def stall_trim(kind, form):
     for x in range(10,95,10):
         rod((x,y,z),(x,y,z-3),.56,'cedar',5)
         bead(x,y,z-3,2.12,'ivoryglass' if x%20 else 'gilt')
+
+
+def chimney(x,y,z):
+    # The flue remains open inside the brick coping.
+    box(x,y,10,10,z-1,15,'brick')
+    box(x-1,y-1,12,12,z+9,1.3,'cream')
+    box(x-2,y-2,14,14,z+13,2.8,'brick')
+    box(x-2,y-2,14,14,z+15.8,1.7,'snowcap')
+    box(x+1,y+1,8,8,z+17.5,.4,'slate')
+
+
+def standing_seams(ridge,y,depth,spacing=15):
+    # A folded seam catches light along each pitch without changing the roof colour.
+    for a,b in zip(ridge,ridge[1:]):
+        for distance in range(5,depth,spacing):
+            rod((a[0],y+distance,a[1]),(b[0],y+distance,b[1]),.9,'roof',5)
+    x,z=ridge[len(ridge)//2]
+    rod((x,y,z),(x,y+depth,z),1.7,'cream',6)
+
+
+def skylight(x,y,w,d,z):
+    box(x,y,w,d,z,2.4,'cedar')
+    for i in range(3):
+        left=x+1+i*(w-1)/3
+        box(left,y+1,(w-1)/3-1,d-2,z+2.4,.6,'skylight')
+    box(x-1,y+d-2,w+2,2.5,z+2,1.5,'snowcap')
+
+
+def rooftop_fir(x,y,z,h):
+    rod((x,y,z),(x,y,z+5),2,'cedar')
+    for i in range(3):
+        low=z+4+i*h*.22
+        r=h*(.36-i*.067)
+        rod((x,y,low),(x,y,low+h*.41),r,'pine' if i!=1 else 'spruce',7,.5)
+        rod((x,y,low+h*.18),(x,y,low+h*.43),r*.67,'snowcap',7,.4)
+    bead(x,y,z+4+h*.87,2.1,'gilt')
+
+
+def roof_details(kind,form):
+    if kind=='bakery' and form==1:
+        # The folded dough curves toward the storefront at both ends.
+        box(27,34,46,16,50,5,'cedar')
+        box(25,33,50,18,55,1.7,'cream')
+        for sign in (-1,1):
+            def roll(dx,dy,z):
+                return (50+sign*dx,39+dy,z)
+            rod(roll(6,0,64),roll(17,5,63),10.8,'pastry',10,7.5)
+            rod(roll(15,4,63),roll(22,12,61),8.5,'crust',10,5.8)
+            rod(roll(21,11,61),roll(19,23,59),6,'pastry',9,.85)
+        oval(50,39,64,11,12,12,'crust')
+    elif kind=='bakery':
+        standing_seams([(6,41),(50,67),(94,41)],7,69)
+        for x in (6,94):
+            rod((x,76,41),(50,76,67),1.7,'cream')
+        box(68,22,7,8,77,.4,'slate')
+    elif kind=='florist' and form==1:
+        # Roof bars divide the two greenhouses into glazed bays.
+        for x in (8,50):
+            for y in (17,35,53,71):
+                for side in (x,x+42):
+                    rod((side,y,29),(x+21,y,48),1,'cream',5)
+            rod((x+21,11,48),(x+21,79,48),1.7,'cream',6)
+    elif kind=='florist':
+        # Poinsettia finial, with a second layer of folded green leaves.
+        for i in range(10):
+            angle=i*math.tau/10
+            r=19 if i%2 else 16
+            tip=62 if i%2 else 69
+            def petal(a,d,h):
+                return (50+d*math.cos(a),44+d*math.sin(a),h)
+            loft([petal(angle,0,61),petal(angle-.59,r*.56,tip-3),
+                  petal(angle,r,tip),petal(angle+.59,r*.56,tip-3)],
+                 [petal(angle,0,63),petal(angle-.59,r*.56,tip-1),
+                  petal(angle,r,tip+1),petal(angle+.59,r*.56,tip-1)],
+                 'pine' if i%2 else 'cranberry')
+        for dx,dy in ((-3,1),(2,2),(1,-3)):
+            bead(50+dx,44+dy,67,3.5,'gilt')
+    elif kind=='courtyard-house':
+        chimney(16,17,34)
+        skylight(47,17,32,17,34)
+        if form==1:
+            for y in (49,60,71):
+                box(7,y,28,1,29,.8,'roof')
+        else:
+            for x in (7,64):
+                standing_seams([(x,26),(x+14,34),(x+28,26)],39,39,13)
+    elif kind=='attic-house':
+        ridge=([(7,36),(50,65),(93,36)] if form==1 else
+               [(7,36),(19,56),(50,68),(81,56),(93,36)])
+        standing_seams(ridge,10,70)
+        for a,b in zip(ridge,ridge[1:]):
+            rod((a[0],80,a[1]),(b[0],80,b[1]),1.5,'cream',6)
+        box(70,22,6,7,70,.4,'slate')
+    elif kind=='row-house':
+        for i in range(3):
+            x=6+i*29
+            if form==1:
+                standing_seams([(x-.5,34),(x+14,46),(x+28.5,34)],12,57,16)
+                if i!=1:
+                    chimney(x+12,21,41)
+            else:
+                y,h=14+i*6,45-i*4
+                if i==1:
+                    rooftop_fir(x+14,y+25,h,23)
+                else:
+                    skylight(x+4,y+14,20,24,h)
+    elif kind=='terrace-house':
+        if form==1:
+            # A private rooftop garden, edged by a low wooden parapet.
+            for y in (13,67):
+                box(11,y,75,2,64,3,'cedar')
+            for x in (11,84):
+                box(x,15,2,52,64,3,'cedar')
+            rooftop_fir(27,34,64,27)
+            rooftop_fir(43,29,64,18)
+            skylight(54,32,24,21,64)
+        else:
+            standing_seams([(8,60),(37,73),(66,60)],11,60)
+            rooftop_fir(77,31,36,24)
 
 
 def holiday_trim(kind, form):
@@ -706,6 +826,7 @@ def export(venue):
         stall_trim(kind,int(form))
     else:
         holiday_trim(kind,int(form))
+        roof_details(kind,int(form))
     if venue['category'] == '겨울 정원':
         extra, polygons, roles = garden_ornament(venue['id'])
         offset = len(vertices)

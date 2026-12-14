@@ -21,7 +21,7 @@ const gl=canvas.getContext('webgl',{antialias:true,alpha:false});
 async function start(){
   if(!gl) throw new Error('이 기기에서 WebGL을 열 수 없어요.');
   const base='../assets/venues/';
-  const config=offline?.manifest ?? await (await fetch(base+'manifest.json')).json();
+  const config=offline?.manifest ?? await (await fetch(base+'manifest.json?v=4')).json();
   const params = new URLSearchParams(location.search);
   const schemes = config.colorways ?? [];
   let scheme = schemes.find(item => item.id === params.get('colorway')) ?? schemes[0];
@@ -85,7 +85,7 @@ async function start(){
     const garden=venue.id.includes('-garden-');
     finishes.hidden=garden || !schemes.length;
     if(garden)scheme=schemes[0];
-    const data=offline ? Uint8Array.from(atob(offline.models[venue.id]),c=>c.charCodeAt(0)).buffer : await (await fetch(base+venue.model+"?v=2")).arrayBuffer();
+    const data=offline ? Uint8Array.from(atob(offline.models[venue.id]),c=>c.charCodeAt(0)).buffer : await (await fetch(base+venue.model+"?v=3")).arrayBuffer();
     if(seq!==request)return;
     const n=new DataView(data).getUint32(12,true);
     const model=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,n)));
