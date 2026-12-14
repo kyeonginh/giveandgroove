@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 env:
-  EVENT_SITE_URL: ${{ vars.EVENT_SITE_URL || format('https://kyeonginh.com/{0}', github.event.repository.name) }}
+  EVENT_SITE_URL: ${{ vars.EVENT_SITE_URL || 'https://giveandgroove.pages.dev' }}
 jobs:
   event-checks:
     runs-on: ubuntu-latest
@@ -32,7 +32,7 @@ jobs:
           npx --yes firebase-tools@15.38.1 emulators:exec --only auth,database --project demo-interaction-tree "$RUNNER_TEMP/event/bin/python design/town-study/check_event.py"
       - name: Check the public entry points
         run: |
-          for route in admin screen join staff/payment staff/donation; do
+          for route in enter screen admin donate payment preview; do
             curl --fail --silent --show-error --location --retry 3 "${EVENT_SITE_URL%/}/$route/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/page.html"
             cmp "$RUNNER_TEMP/page.html" "docs/$route/index.html"
           done

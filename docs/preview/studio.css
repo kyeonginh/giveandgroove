@@ -1,0 +1,66 @@
+.studio main {max-width:1150px;padding-bottom:18px}
+.studio header {min-height:68px;margin-bottom:16px;gap:18px}
+.studio header img {width:104px}
+.studio h1 {font-size:20px;margin:0}
+.studio .back {margin-left:auto}
+.desk {
+  display:grid;grid-template-columns:28% minmax(0,1fr);grid-template-rows:auto auto;
+  gap:18px clamp(22px,4vw,46px);max-width:clamp(920px,124svh,1100px);margin:auto;align-items:center
+}
+.studio iframe {width:100%;display:block;border:0;background:#031a15}
+.handset {grid-row:1/3;display:grid;gap:15px;justify-items:center}
+.phone,.television {
+  border:2px solid #ad8d59;background:linear-gradient(140deg,#233534,#080d0b 58%,#15231f);
+  box-shadow:inset 0 0 0 2px #050d0b,0 0 0 1px #20180b,0 3px #6e4a26,0 14px 26px #001710aa
+}
+.phone {width:100%;position:relative;padding:8px;border-radius:40px}
+.phone:before,.phone:after {position:absolute;content:'';left:50%;transform:translateX(-50%);border-radius:16px;pointer-events:none}
+.phone:before {top:13px;background:#050907;width:28%;height:12px}
+.phone:after {bottom:13px;background:#fff8df88;width:33%;height:3px}
+.phone iframe {aspect-ratio:9/19;border-radius:31px}
+.studio button {padding:7px 14px;min-height:38px;font-size:14px;font-weight:600}
+#next {border-radius:20px;padding:8px 24px}
+.television {padding:10px 10px 0;border-radius:18px;overflow:hidden}
+.television iframe {aspect-ratio:16/9;border-radius:8px}
+.strip,.toolbar,.stepper,.level label {display:flex;align-items:center;gap:8px}
+.strip {justify-content:space-between;padding-left:6px;font-size:13px;color:#e9dfc2}
+.strip:before {content:'';width:6px;height:6px;background:#bcefaa;box-shadow:0 0 8px #8aff76;border-radius:50%}
+#notice {margin-right:auto}
+#expand {border:0;background:none;box-shadow:none;min-height:32px;padding:0 6px;font-size:21px}
+.television.large {position:fixed;inset:0;z-index:5;border:none;border-radius:0;display:flex;flex-direction:column;padding:0}
+.television.large iframe {flex:1;min-height:0;aspect-ratio:auto}
+.television.large .strip {padding:5px 15px}
+.equipment {padding:14px 20px}
+.toolbar h2 {margin-right:auto}
+#levels {display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0 16px}
+.level {padding:0 18px;border-right:1px solid #efda9e40;min-width:0}
+.level:first-child {padding-left:0}
+.level:last-child {padding-right:0;border:0}
+.level label {justify-content:space-between;font-weight:650}
+.level output {color:var(--gold);font-size:22px}
+.level input {min-height:32px;accent-color:var(--gold);cursor:pointer;padding:0;margin:0 0 4px}
+.stepper button {flex:1;min-height:36px;font-size:17px;line-height:1}
+.film {padding-top:12px;border-top:1px solid #efda9e40}
+#time {margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;color:#e6dcc1}
+@media(max-width:900px) {
+  .desk {grid-template-columns:244px minmax(0,1fr);gap:15px;align-content:center}
+  .level {padding:0 10px}
+  .studio button {padding:6px 10px}
+  .equipment {padding:12px}
+  .level output {font-size:18px}
+}
+@media(max-width:735px) {
+  .studio header {margin:0 0 14px;gap:14px}
+  .desk {display:flex;flex-direction:column}
+  .television:not(.large) {order:-1;position:sticky;top:0;z-index:2;width:100%;padding:6px 6px 0}
+  .television:not(.large) iframe {max-height:26svh}
+  .handset {width:clamp(244px,30svh,305px)}
+  .equipment {width:100%}
+  .level label {flex-wrap:wrap;gap:0 4px;font-size:14px}
+  .level output {font-size:16px}
+  .level {padding:0 7px}
+  .stepper {gap:4px}
+  .stepper button {padding:6px 0}
+  .strip {font-size:12px}
+}
+@media(max-height:540px) {.television:not(.large) {position:static}}

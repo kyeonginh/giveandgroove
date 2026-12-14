@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>결제 기록 - Give &amp; Groove</title>
+<link rel="icon" href="village/town/layers/brass-topper.webp">
+<link rel="stylesheet" href="event.css?v=5">
+<link rel="stylesheet" href="menu/design.css">
+<script src="config.js"></script><script type="module" src="app.js?v=16"></script>
+</head>
+<body class="backstage" data-page="sales">
+<main>
+<header><a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button><a class="back" href="./">메인</a></header>
+<p id="status" role="status"></p>
+<form id="login" class="panel narrow" hidden>
+<i class="toy wallet" aria-hidden="true"></i>
+<h1>결제 기록</h1>
+<label>이메일<input id="email" type="email" required autocomplete="username"></label>
+<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
+<button class="primary">로그인</button></form>
+<section id="content" hidden>
+<div class="panel narrow staff"><h1>결제 기록</h1>
+<output id="total"></output>
+<button id="add" class="primary" disabled></button>
+<button id="undo" disabled>내 직전 입력 취소</button>
+<p id="receipt" role="status"></p></div>
+</section>
+</main>
+</body></html>

@@ -8,7 +8,7 @@
   },
   "private": true,
   "scripts": {
-    "build": "esbuild web/app.js --bundle --format=esm --minify --outfile=docs/app.js",
+    "build": "esbuild web/app.js web/preview.js --bundle --format=esm --minify --outdir=docs",
     "build:lane": "esbuild web/village/ending-lane.js --bundle --minify --legal-comments=eof --format=esm --outfile=docs/village/town/lane/street.js",
     "build:ending-encoder": "esbuild web/village/encode-ending.js --bundle --minify --format=esm --outfile=docs/village/town/lane/encoder.js"
   }

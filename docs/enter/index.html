@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<meta name="theme-color" content="#04261d">
+<title>Join the village - Give &amp; Groove</title>
+<link rel="icon" href="village/town/layers/brass-topper.webp">
+<link rel="preload" as="image" href="join/snow-globe.webp">
+<link rel="preload" as="image" href="join/venues.webp?v=2">
+<link rel="stylesheet" href="event.css?v=5">
+<link rel="stylesheet" href="join/reel.css?v=12">
+<script src="config.js"></script><script type="module">
+if (new URLSearchParams(location.search).has('preview')) {
+  await import('./preview.js?v=1');
+} else {
+  await import('./app.js?v=16');
+}
+</script>
+</head>
+<body data-page="join" class="reel">
+<main>
+<header>
+<a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a>
+<span id="connection">Connecting…</span>
+<button id="sound" aria-label="Sound" aria-pressed="true" hidden>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/>
+</svg>
+</button>
+</header>
+<p id="status" role="status" lang="ko"></p>
+<button id="retry" hidden>다시 시도 (Retry)</button>
+<section id="content" hidden>
+<div class="globe-frame">
+  <img class="globe" src="join/snow-globe.webp" width="1254" height="1254" alt="">
+  <div class="lamplight" aria-hidden="true"></div>
+  <div class="glass" id="lift">
+    <span class="swipe-cue" aria-hidden="true">
+      <svg width="22" height="17" viewBox="0 0 22 17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+        <path d="m3 9 8-6 8 6M3 15l8-6 8 6"/>
+      </svg>
+      <span>Swipe up</span>
+    </span>
+    <canvas aria-hidden="true" width="800" height="800" id="venue"></canvas>
+  </div>
+  <h1 id="result"></h1>
+</div>
+<div class="message" aria-live="polite">
+  <p id="instruction"></p>
+  <small id="hint" lang="ko"></small>
+</div>
+<div class="reel-actions">
+  <button id="enter" aria-pressed="false" disabled>
+    <span class="socket" aria-hidden="true"><span class="rocker"></span></span>
+    <span id="power-label">Enter</span>
+  </button>
+  <button id="spin" disabled>
+    <span class="wheel" aria-hidden="true"><span class="rotor"></span></span>
+    <span id="spin-label">Spin</span>
+  </button>
+</div>
+</section>
+</main>
+</body></html>

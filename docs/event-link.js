@@ -4,7 +4,7 @@ export function acceptEventLink() {
   for (const [key, value] of url.searchParams) {
     if (key.toLowerCase() !== 'mode' || value.trim().toLowerCase() !== 'rehearsal') continue;
     // Keep the URL intact so refresh cannot turn an expired link into a live one.
-    document.title = '만료된 링크 · Give & Groove';
+    document.title = '만료된 링크 - Give & Groove';
     document.body.removeAttribute('data-page');
     document.body.innerHTML = `<main lang="ko">
       <section class="panel narrow">

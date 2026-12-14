@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<meta name="theme-color" content="#052923">
+<title>preview - Give &amp; Groove</title>
+<link rel="icon" href="village/town/layers/brass-topper.webp">
+<link rel="stylesheet" href="event.css?v=5">
+<link rel="stylesheet" href="menu/design.css">
+<link rel="stylesheet" href="preview/studio.css">
+<script type="module" src="preview.js?v=1"></script>
+</head>
+<body class="studio">
+<main hidden>
+  <header>
+    <a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a>
+    <h1>preview</h1>
+    <a class="back" href="./">메인</a>
+  </header>
+  <div class="desk">
+    <section class="handset" aria-label="관객 입장">
+      <div class="phone"><iframe id="phone" title="관객 입장 휴대폰"></iframe></div>
+      <button id="next">새 관객으로 시작</button>
+    </section>
+    <section class="television" aria-label="송출 화면">
+      <iframe id="display" title="마을 스크린"></iframe>
+      <div class="strip"><span id="notice" role="status">마을을 불러오고 있어요…</span>
+        <button id="expand" aria-label="스크린 확대" title="스크린 확대">⛶</button>
+      </div>
+    </section>
+    <section class="equipment" aria-label="preview 관리">
+      <div class="toolbar"><h2>관리자</h2>
+        <button id="sample">예시 마을</button><button id="reset">초기화</button>
+      </div>
+      <div id="levels"></div>
+      <div class="toolbar film">
+        <button id="play" class="primary" disabled>엔딩 재생</button>
+        <button id="stop" disabled>정지</button>
+        <span id="time">0:00 / 0:48</span>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

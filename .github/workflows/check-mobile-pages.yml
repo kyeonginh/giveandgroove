@@ -3,7 +3,7 @@ on: workflow_dispatch
 permissions:
   contents: read
 env:
-  EVENT_SITE_URL: ${{ vars.EVENT_SITE_URL || format('https://kyeonginh.com/{0}', github.event.repository.name) }}
+  EVENT_SITE_URL: ${{ vars.EVENT_SITE_URL || 'https://giveandgroove.pages.dev' }}
 jobs:
   mobile:
     runs-on: ubuntu-latest

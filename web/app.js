@@ -5,8 +5,7 @@ import {getDatabase, goOffline, goOnline, ref, push, set, onValue, serverTimesta
 import {operatorLogin, teamManagement} from './accounts.js';
 import QRCode from 'qrcode';
 import {acceptEventLink} from '../docs/event-link.js';
-import {createReel} from './reel.js';
-import {venues} from '../docs/village/town/admissions.js';
+import {setupEntry} from './entry.js';
 import {fields, units, summarize} from './round.js';
 
 const el = id => document.getElementById(id);
@@ -38,7 +37,7 @@ function fail(error, step='저장') {
   const code=error.code || '';
   if(code==='PERMISSION_DENIED' || code==='permission-denied'){
     if(guest){
-      status('입장 정보를 확인할 수 없어요. 현장 스태프에게 이 화면을 보여 주세요. ('+step+' · DB 권한 오류)');
+      status('입장 정보를 확인할 수 없어요. 현장 스태프에게 이 화면을 보여 주세요. ('+step+', DB 권한 오류)');
     }else{
       status(step+' 권한이 없어요. Firebase Realtime Database 규칙과 운영 계정의 역할을 확인해 주세요.');
     }
@@ -66,7 +65,19 @@ async function operation(task) {
 
 function subscribe(user,role) {
   if(!guest)el('content').hidden=false;
-  if(guest) setupEntry(user);
+  if(guest) render=setupEntry({
+    uid:user.uid, state:()=>({control,summary}), canWrite, status, fail, persist:true,
+    async submit(pick){
+      const target=path(eventPath()+user.uid+'_'+control.gate);
+      try{
+        await set(target,{field:'guests',action:'join',value:1,pick,at:serverTimestamp(),owner:user.uid});
+        return true;
+      }catch(error){
+        if(await once(target).catch(()=>null))return false;
+        throw error;
+      }
+    }
+  });
   else if(page==='admin') setupAdmin(user,role);
   else if(page==='screen') setupScreen();
   else setupStaff(user);
@@ -116,148 +127,6 @@ async function start(){
   operatorLogin({auth,db,page,link,subscribe,fail,status});
 }
 
-function setupEntry(user) {
-  const power=el('enter'),spin=el('spin');
-  const reel=createReel(el('venue'),spin,place);
-  const storageKey='give-groove.pick.live';
-  const welcomeKey='give-groove.opened.live';
-  let opened=false,lightingTimer;
-  let key,choice,rolling=false,pending=false,loaded=false;
-  const content=el('content');
-  function readPick(){
-    try{
-      const saved=JSON.parse(localStorage.getItem(storageKey));
-      if(saved?.id?.startsWith(user.uid+'/') && Number.isInteger(saved.pick) && venues[saved.pick])return saved;
-    }catch{} // Storage may be unavailable in embedded QR browsers.
-    return null;
-  }
-  function savePick(pick,done){
-    receipt={id:key,pick,done};
-    try{localStorage.setItem(storageKey,JSON.stringify(receipt));}catch{}
-  }
-
-  // A confirmed receipt can be painted before the database connects. It never
-  // authorizes a write. Wait for the live round and entry before showing controls.
-  let receipt=readPick();
-  render=()=>{
-    const id=control && [user.uid,control.round,control.gate].join('/');
-    if(id!==key){
-      key=id;
-      clearTimeout(lightingTimer);
-      lightingTimer=null;
-      opened=false;
-      try{opened=localStorage.getItem(welcomeKey)===key;}catch{}
-      reel.stop();
-      content.classList.remove('launch');
-      rolling=pending=false;
-      receipt=readPick();
-      if(receipt && receipt.id!==key){
-        receipt=null;
-        try{localStorage.removeItem(storageKey);}catch{}
-      }
-      choice=receipt?.pick??null;
-      status('');
-    }
-    const cached=!summary && receipt?.done;
-    const entry=cached?receipt:summary?.entry;
-    if(!entry && (!summary || !loaded)){
-      content.hidden=true;
-      return;
-    }
-    if(entry && rolling){reel.stop();rolling=false;}
-    const complete=entry && !pending;
-    const emptyPhase=lightingTimer?'lighting':opened?'start':'welcome';
-    const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':emptyPhase;
-    const locked=!loaded || !summary || !canWrite() || rolling || pending || Boolean(entry);
-    content.dataset.phase=phase;
-    content.toggleAttribute('data-closed',Boolean(control?.closed));
-    power.disabled=locked || phase==='lighting' || phase==='ready';
-    power.setAttribute('aria-pressed',String(phase!=='welcome'));
-    el('power-label').textContent=phase==='welcome'?'Enter':'On';
-    spin.disabled=locked || (phase!=='start' && phase!=='ready');
-    el('spin-label').textContent=rolling?'Spinning…':choice!=null?'Spin Again':'Spin';
-    reel.allowLift(phase==='ready' && !locked,pending);
-    if(complete){
-      if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
-      reel.caption(entry.pick);
-    }else if(loaded && !rolling){
-      reel.show(choice);
-    }
-
-    let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
-    if(complete){
-      message='Added to the village!';
-      hint='마을에 내 건물이 도착했어요.';
-    }else if(pending){
-      message='Look up at the village!';
-      hint='마을 화면을 봐 주세요.';
-    }else if(control?.closed){
-      message='Entry is closed.';
-      hint='입장이 마감됐어요.';
-    }else if(phase==='welcome'){
-      message='Enter to light the lantern.';
-      hint='버튼을 눌러 랜턴을 켜보세요.';
-    }else if(rolling){
-      message='Finding your building…';
-      hint='어떤 건물이 나올까요?';
-    }else if(choice!=null){
-      message='Swipe your building up to add it to the village, or spin again.';
-      hint='건물을 위로 밀어 마을에 넣어주세요. 마을에 넣은 뒤에는 바꿀 수 없어요.';
-    }
-    el('instruction').textContent=message;
-    el('hint').textContent=hint;
-    content.hidden=false;
-  };
-  render();
-  reel.ready.then(()=>{loaded=true;render();}).catch(error=>{
-    if(content.dataset.phase!=='done')fail(error,'이미지');
-  });
-  power.onclick=()=>{
-    if(power.disabled || power.hidden)return;
-    // Power is local. Only lifting the chosen building records an entry.
-    opened=!opened;
-    reel.switchPower(opened);
-    try{
-      if(opened)localStorage.setItem(welcomeKey,key);
-      else localStorage.removeItem(welcomeKey);
-    }catch{}
-    if(opened && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      lightingTimer=setTimeout(()=>{lightingTimer=null;render();},950);
-    }
-    render();
-  };
-  spin.onclick=()=>{
-    if(spin.disabled)return;
-    rolling=true;
-    status('');
-    render();
-    reel.spin(pick=>{
-      choice=pick;
-      rolling=false;
-      savePick(pick,false);
-      render();
-    });
-  };
-  async function place(){
-    if(content.dataset.phase!=='ready' || !canWrite() || pending || choice==null)return;
-    const target=path(eventPath()+user.uid+'_'+control.gate);
-    const submitted=key;
-    pending=true;
-    status('');
-    render();
-    try{
-      await set(target,{field:'guests',action:'join',value:1,pick:choice,at:serverTimestamp(),owner:user.uid});
-      // A restored entry or another tab winning the write must not replay the launch.
-      if(key===submitted)content.classList.add('launch');
-    }catch(error){
-      const existing=await once(target).catch(()=>null);
-      if(!existing && key===submitted)fail(error);
-    }finally{
-      if(key===submitted){pending=false;render();}
-    }
-  }
-}
-
 async function record(field,value,action='add',target) {
   const events=eventPath();
   const dest=target?path(events+'undo_'+target):push(path(events));
@@ -298,12 +167,12 @@ function setupAdmin(user,role){
   if(role==='admin')teamManagement(db,user,link);
   else {
     for(const node of document.querySelectorAll('[data-admin]'))node.hidden=true;
-    el('content').querySelector('h1').textContent='행사 관리 · 운영진';
+    el('content').querySelector('h1').textContent='행사 관리 (운영진)';
   }
   document.querySelectorAll('[data-route]').forEach(a=>{a.href=link(a.dataset.route);});
-  el('join-link').href=link('join/');
+  el('join-link').href=link('enter/');
   el('qr').onclick=async()=>{
-    await QRCode.toCanvas(el('code'),link('join/'),{width:720,margin:4,errorCorrectionLevel:'M'});
+    await QRCode.toCanvas(el('code'),link('enter/'),{width:720,margin:4,errorCorrectionLevel:'M'});
     el('download').href=el('code').toDataURL();
     el('qr-modal').showModal();
   };
@@ -381,8 +250,8 @@ function setupAdmin(user,role){
     health.classList.toggle('off',!connected || age>=30000);
     health.classList.toggle('warn',connected && current && (age>=12000 && age<30000 || device.background));
     health.textContent=!connected?'관리창 재연결 중':!current?'송출 연결 대기':
-      age>=30000?'송출 응답 없음 · 마지막 '+time:!fresh?'송출 응답 지연 · 마지막 '+time:
-      device.background?'송출 탭이 백그라운드에 있어요 · '+time:'● 송출 중 · '+time;
+      age>=30000?'송출 응답 없음, 마지막 응답 '+time:!fresh?'송출 응답 지연, 마지막 응답 '+time:
+      device.background?'송출 탭이 백그라운드에 있어요 '+time:'송출 중 '+time;
     el('waiting').hidden=Boolean(current && device.preview);
     el('preview').hidden=!el('waiting').hidden;
     el('preview').parentElement.classList.toggle('stale',!fresh);
@@ -394,7 +263,7 @@ function setupAdmin(user,role){
     el('close-event').textContent=closed?'마감 해제':'집계 마감';
     el('close-event').disabled=!summary || !connected || busy || Boolean(closed && (preparing || watching));
     el('gate-label').textContent=closed?'집계 마감 완료':'집계 진행 중';
-    el('gate-help').textContent=!closed?'마감하면 입장·결제·기부와 수치 수정이 멈춰요.':
+    el('gate-help').textContent=!closed?'마감하면 입장, 결제, 기부와 수치 수정이 멈춰요.':
       preparing?'마감을 해제하려면 준비를 먼저 취소해 주세요.':watching?'마감을 해제하려면 재생을 먼저 정지해 주세요.':'모든 입력을 잠갔어요.';
     el('prepare-help').textContent=!closed?'집계를 먼저 마감해 주세요.':!fresh?'송출 연결을 확인해 주세요.':
       preparing?'송출 화면에는 마을이 계속 보여요.':ready?'재생할 수 있어요.':'마감한 수치로 엔딩을 만들어요.';
@@ -522,6 +391,12 @@ function setupScreen(){
 }
 
 if(acceptEventLink()){
+  if(page==='gifts' && new URLSearchParams(location.search).has('staff')){
+    location.replace(link('payment/'));
+  }else startLive();
+}
+
+function startLive(){
   // Read persisted identity inside the lock, including when two new tabs open at once.
   const startup=guest && navigator.locks ? navigator.locks.request('gg-entry',start) : start();
   startup.catch(error=>fail(error,guest?'익명 로그인':'운영 화면 연결'));

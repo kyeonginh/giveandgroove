@@ -128,7 +128,7 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish,sn
     return true;
   }
   function markReady(message){
-    ready=true;play.disabled=false;status.dataset.progress='100';notify(message+' · 100%');
+    ready=true;play.disabled=false;status.dataset.progress='100';notify(message+' 100%');
   }
   async function restore(){
     const token=revision;
@@ -162,7 +162,7 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish,sn
       progress(99,'영상 저장 중');
       let message='준비 완료';
       try{await storedFilm({key:signature,blob});}
-      catch{message='준비 완료 · 이 탭에서 재생 가능';}
+      catch{message='준비 완료 (이 탭에서 재생 가능)';}
       if(token===revision){leaveRender();markReady(message);}
     }catch(error){
       if(token!==revision)return;
@@ -182,7 +182,7 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish,sn
   };
   video.addEventListener('error',()=>{
     if(!watching)return;
-    invalidate('재생 오류 · 영상을 다시 준비해 주세요.');finish();
+    invalidate('재생 오류가 발생했어요. 영상을 다시 준비해 주세요.');finish();
   });
   return {restore,invalidate,encode,get busy(){return (!snapshot && Boolean(job)) || watching;}};
 }

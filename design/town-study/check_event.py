@@ -90,7 +90,7 @@ def check_team(browser, base, password):
     credentials(admin, "admin@example.test")
     admin.locator("#open-team").click(timeout=10000)
     expect(admin.locator("#members")).to_contain_text("총관리자")
-    expect(admin.locator("#members li").filter(has_text="· 나").locator("select")).to_have_count(0)
+    expect(admin.locator("#members li").filter(has_text="(나)").locator("select")).to_have_count(0)
     new = open_admin()
     new.get_by_text("회원가입", exact=True).click()
     credentials(new, test_email)
@@ -140,7 +140,7 @@ def check_expired_links(browser, base):
     page.on("websocket", lambda socket: connections.append(socket.url))
     page.on("request", lambda request: connections.append(request.url)
             if request.resource_type in ("xhr", "fetch") else None)
-    for route in ("", "join/", "admin/", "screen/", "staff/payment/", "staff/donation/",
+    for route in ("", "enter/", "preview/", "payment/", "join/", "admin/", "screen/", "staff/payment/", "staff/donation/",
                   "donate/", "donate/?staff&", "join/?mode=live&"):
         url = base + route + ("" if "?" in route else "?") + "mode=rehearsal"
         page.goto(url)
@@ -151,13 +151,56 @@ def check_expired_links(browser, base):
     expect(page.get_by_role("heading", name="만료된 링크입니다")).to_be_visible()
     assert not connections, connections
     page.goto(base)
-    expect(page.locator('a[href="join/"]')).to_be_visible()
+    expect(page.locator('a[href="enter/"]')).to_be_visible()
+    for old, new in (("join/", "enter/"), ("staff/payment/", "payment/"), ("staff/donation/", "donate/")):
+        page.goto(base + old)
+        expect(page).to_have_url(base + new)
     page.goto(base + "donate/?staff")
-    expect(page).to_have_url(base + "staff/payment/")
+    expect(page).to_have_url(base + "payment/")
     page.goto(base + "admin/?mode=live&lang=ko#signup")
     expect(page).to_have_url(base + "admin/?lang=ko#signup")
     page.context.close()
     print("Expired links blocked before Firebase, live links preserved")
+
+
+def check_preview(browser, base):
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors, external = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("websocket", lambda socket: external.append(socket.url))
+    page.on("request", lambda request: external.append(request.url)
+            if request.url.startswith("http") and not request.url.startswith(base) else None)
+    page.goto(base)
+    expect(page.locator("nav a")).to_have_text(["enter", "screen", "admin", "donate", "payment", "preview"])
+    page.evaluate("localStorage.setItem('give-groove.pick.live','untouched')")
+    page.get_by_role("link", name="preview").click()
+    expect(page).to_have_url(base + "preview/")
+    phone = page.frame_locator("#phone")
+    wall = page.frame_locator("#display")
+    expect(wall.locator("#guests-value")).to_have_text("160명", timeout=20000)
+    phone.locator("#enter").click()
+    phone.locator("#spin").click()
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "ready", timeout=15000)
+    phone.locator("#lift").press("Enter")
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "done")
+    expect(wall.locator("#guests-value")).to_have_text("161명")
+    page.locator("#next").click()
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "welcome")
+    for field, value in (("sales", "126건"), ("gifts", "56회")):
+        page.locator("#" + field + "-plus").click()
+        expect(wall.locator("#" + field + "-value")).to_have_text(value)
+    page.locator("#play").click()
+    expect(page.locator("#play")).to_have_text("일시정지")
+    page.locator("#stop").click()
+    page.locator("#reset").click()
+    expect(wall.locator("#guests-value")).to_have_text("0명")
+    expect(wall.locator("#gifts-value")).to_have_text("0회")
+    page.reload()
+    expect(page.locator("#guests-total")).to_have_text("160명")
+    assert page.evaluate("localStorage.getItem('give-groove.pick.live')") == "untouched"
+    assert not external and not errors, (external, errors)
+    page.context.close()
+    print("Six routes and isolated preview phone, projection, counters, ending and reset passed")
 
 
 def check_pages(browser, base, password):
@@ -179,12 +222,12 @@ def check_pages(browser, base, password):
     admin.locator("#reset-event").click()
     screen = open_page("screen", "display")
     wall = screen.frame_locator("#wall")
-    donation = open_page("staff/donation", "staff")
-    payment = open_page("staff/payment", "staff")
+    donation = open_page("donate", "staff")
+    payment = open_page("payment", "staff")
     expect(admin.locator("#health")).to_contain_text("송출 중", timeout=30000)
     expect(admin.locator("#preview")).to_be_visible()
     admin.locator("#qr").click()
-    assert admin.locator("#join-link").get_attribute("href") == base + "join/"
+    assert admin.locator("#join-link").get_attribute("href") == base + "enter/"
     admin.locator("#qr-modal button").click()
     def expect_empty_globe(page, phase):
         expect(page.locator("#enter")).to_be_enabled()
@@ -193,7 +236,7 @@ def check_pages(browser, base, password):
         assert page.locator("#venue").evaluate(
             "c => !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)")
 
-    phone = open_page("join")
+    phone = open_page("enter")
     expect_empty_globe(phone, "welcome")
     phone.get_by_role("button", name="Enter", exact=True).click()
     expect(phone.locator("#enter")).to_be_disabled()
@@ -377,6 +420,7 @@ if __name__ == "__main__":
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
             args=["--enable-unsafe-swiftshader"])
         check_expired_links(browser, f"http://127.0.0.1:{server.server_port}/")
+        check_preview(browser, f"http://127.0.0.1:{server.server_port}/")
         check_team(browser, f"http://127.0.0.1:{server.server_port}/", password)
         check_pages(browser, f"http://127.0.0.1:{server.server_port}/", password)
         browser.close()

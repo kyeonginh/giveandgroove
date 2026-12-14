@@ -12,7 +12,7 @@ const screens={
 };
 const routes={
   admin:['admin/','행사 관리'],screen:['screen/','송출 화면'],
-  gifts:['staff/donation/','기부 기록'],sales:['staff/payment/','결제 기록']
+  gifts:['donate/','기부 기록'],sales:['payment/','결제 기록']
 };
 
 function button(text,action,style=''){
@@ -226,7 +226,7 @@ export function teamManagement(db,user,link){
       const label=document.createElement('div');
       label.textContent=name;
       const detail=document.createElement('small');
-      detail.textContent=role?names[role]+(self?' · 나':''):'승인 대기';
+      detail.textContent=role?names[role]+(self?' (나)':''):'승인 대기';
       label.append(detail);
       row.append(label);
       (role?members:pending).append(row);
@@ -253,7 +253,7 @@ export function teamManagement(db,user,link){
       save.disabled=Boolean(role);
       row.append(select,save,button(role?'삭제':'거절',()=>change(null),'danger'));
     }
-    open.textContent='계정 관리'+(pending.childElementCount?' · '+pending.childElementCount:'');
+    open.textContent='계정 관리'+(pending.childElementCount?' ('+pending.childElementCount+')':'');
     if(!pending.childElementCount)pending.textContent='대기 중인 신청이 없어요.';
   }
   function unavailable(){

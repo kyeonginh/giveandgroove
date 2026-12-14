@@ -1,5 +1,5 @@
 import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,drawFlying} from './arrival.js?v=3';
-import {preparedEnding} from './prepared-ending.js?v=4';
+import {preparedEnding} from './prepared-ending.js?v=5';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
@@ -842,7 +842,7 @@ async function start(){
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){
-    const {assignPlots,wallPlayer}=await import('./wall.js?v=2');
+    const {assignPlots,wallPlayer}=await import('./wall.js?v=3');
     let layoutKey;
     const player=wallPlayer((totals,picks,first,event,round,joins=[],closed=false)=>{
       const key=JSON.stringify([round,totals,picks]);
