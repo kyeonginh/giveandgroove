@@ -20,7 +20,10 @@ const config = local ? {
 const app = initializeApp(config, guest ? 'admission' : 'operator');
 let auth, db;
 const path = suffix => ref(db,'wall/'+room+'/'+suffix);
-const status = text => { el('status').textContent = text; };
+const status = text => {
+  el('status').textContent = text;
+  if(guest && el('retry'))el('retry').hidden=!text;
+};
 const initial = {round:'first', gate:'first', closed:false};
 let control, summary, unsubscribe, connected=false, clockOffset=0, busy=false;
 let render = ()=>{};
@@ -30,9 +33,26 @@ const once = reference => new Promise((resolve,reject)=>
 const eventPath = ()=>'rounds/'+control.round+'/events/';
 const canWrite = ()=>connected && control && !control.closed && !busy;
 
-function fail(error) {
+function fail(error, step='저장') {
   console.error(error);
-  status('저장 또는 연결에 실패했어요. 네트워크와 계정 권한을 확인해 주세요.');
+  const code=error.code || '';
+  if(code==='PERMISSION_DENIED' || code==='permission-denied'){
+    if(guest){
+      status('입장 정보를 확인할 수 없어요. 현장 스태프에게 이 화면을 보여 주세요. ('+step+' · DB 권한 오류)');
+    }else{
+      status(step+' 권한이 없어요. Firebase Realtime Database 규칙과 운영 계정의 역할을 확인해 주세요.');
+    }
+  }else if(code==='auth/operation-not-allowed'){
+    status('Firebase에서 '+(guest?'익명':'이메일/비밀번호')+' 로그인이 꺼져 있어요. 운영자에게 알려 주세요.');
+  }else if(code==='auth/too-many-requests'){
+    status('로그인 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
+  }else if(['auth/invalid-credential','auth/invalid-email','auth/wrong-password','auth/user-not-found'].includes(code)){
+    status('이메일 또는 비밀번호를 확인해 주세요.');
+  }else if(step==='이미지'){
+    status('건물 이미지를 불러오지 못했어요. 다시 시도해 주세요.');
+  }else{
+    status(step+'에 실패했어요. 네트워크를 확인한 뒤 다시 시도해 주세요.'+(code?' ('+code+')':''));
+  }
 }
 async function operation(task) {
   if(busy || !connected)return;
@@ -68,11 +88,12 @@ function subscribe(user) {
     unsubscribe=onValue(path(source),snapshot=>{
       summary=guest ? {entry:snapshot.val()} : summarize(snapshot.val());
       render();
-    },fail);
-  },fail);
+    },error=>fail(error,guest?'입장 기록 조회':'집계 조회'));
+  },error=>fail(error,'행사 상태 조회'));
 }
 
 async function start(){
+  if(guest && el('retry'))el('retry').onclick=()=>location.reload();
   el('mode').textContent=rehearsal?'리허설':guest?'':'실전';
   auth=initializeAuth(app,{persistence:guest?browserLocalPersistence:browserSessionPersistence});
   db=getDatabase(app);
@@ -88,10 +109,16 @@ async function start(){
   }
   const login=el('login');
   async function authorize(user) {
-    const role=await once(ref(db,'roles/'+user.uid));
+    let role;
+    try { role=await once(ref(db,'roles/'+user.uid)); }
+    catch(error){
+      login.hidden=false;
+      fail(error,'계정 역할 조회');
+      return;
+    }
     const needed=page==='screen'?'display':page==='admin'?'admin':'staff';
     if(role!=='admin' && role!==needed){
-      status('이 계정에는 해당 화면의 권한이 없어요.');
+      status('로그인은 됐지만 이 계정에는 '+(page==='admin'?'관리자':'운영')+' 권한이 없어요.');
       login.hidden=false;
       return;
     }
@@ -107,7 +134,7 @@ async function start(){
     try{
       const {user}=await signInWithEmailAndPassword(auth,el('email').value.trim(),el('password').value);
       await authorize(user);
-    }catch{status('이메일, 비밀번호와 Firebase 설정을 확인해 주세요.');}
+    }catch(error){fail(error,'로그인');}
     finally{el('password').value='';login.querySelector('button').disabled=false;}
   };
   if(auth.currentUser)await authorize(auth.currentUser);
@@ -144,7 +171,7 @@ function setupEntry(user) {
     else if(control?.closed)message='입장이 마감됐어요.<br><small>Entry is closed.</small>';
     el('instruction').innerHTML=message;
   };
-  Promise.all(images.map(image=>image.decode())).then(()=>{loaded=true;render();}).catch(fail);
+  Promise.all(images.map(image=>image.decode())).then(()=>{loaded=true;render();}).catch(error=>fail(error,'이미지'));
   enter.onclick=async()=>{
     if(enter.disabled)return;
     const target=path(eventPath()+user.uid+'_'+control.gate);
@@ -341,4 +368,4 @@ function setupScreen(){
 
 // Read persisted identity inside the lock, including when two new tabs open at once.
 const startup=guest && navigator.locks ? navigator.locks.request('gg-entry',start) : start();
-startup.catch(fail);
+startup.catch(error=>fail(error,guest?'익명 로그인':'운영 화면 연결'));
