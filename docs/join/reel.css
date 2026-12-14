@@ -60,10 +60,10 @@ body.reel[data-page] {
   clip-path:ellipse(50% 58% at 50% 58%);pointer-events:none;
 }
 #venue {
-  position:absolute;top:30%;left:18.5%;width:62%;height:auto;
-  filter:drop-shadow(0 2px 2px #54331659);
+  position:absolute;bottom:0;left:18.5%;width:62%;height:auto;
+  filter:drop-shadow(0 .15cqw .27cqw #69391c55);
 }
-[data-phase=rolling] #venue {mask-image:linear-gradient(transparent,#000 15%,#000 80%,transparent)}
+[data-phase=rolling] #venue {mask-image:linear-gradient(transparent,#000 15%,#000 94%,transparent)}
 #result {
   position:absolute;left:49.5%;top:79.8%;transform:translate(-50%,-50%);margin:0;
   color:inherit;text-shadow:0 1px 2px #32170c;text-align:center;white-space:nowrap;
@@ -113,13 +113,13 @@ body.reel[data-page] {
   }
   .glass:after {background-size:119px 121px;opacity:.56;animation-duration:6s;animation-delay:-4s}
   @keyframes drift {0%{background-position:0 0}50%{background-position:5px 60.5px}100%{background-position:0 121px}}
-  [data-phase=ready] #venue {animation:land .45s ease-out}
-  @keyframes land {0%{transform:translateY(-4%)}28%{transform:translateY(1.5%)}62%{transform:translateY(-1%)}}
+  [data-phase=ready] #venue {animation:land .36s ease-out;transform-origin:50% 93.75%}
+  @keyframes land {0%{transform:scale(.93)}38%{transform:scale(1.025,.97)}70%{transform:scale(.99,1.01)}}
   .launch[data-phase=done] .glass {overflow:visible;clip-path:none}
-  .launch[data-phase=done] #venue {animation:lift-off .8s both;transform-origin:50% 80%}
+  .launch[data-phase=done] #venue {animation:lift-off .8s both;transform-origin:50% 93.75%}
   @keyframes lift-off {
     0% {opacity:1;transform:translateY(0);animation-timing-function:ease-out}
-    23% {opacity:1;transform:translateY(3%) scale(1.04,.90);animation-timing-function:cubic-bezier(.44,0,.76,.55)}
+    23% {opacity:1;transform:scale(1.04,.90);animation-timing-function:cubic-bezier(.44,0,.76,.55)}
     70% {opacity:1;transform:translateY(-110%) scale(.77,.82);filter:drop-shadow(0 6px 10px #ffd888)}
     100% {opacity:0;transform:translateY(calc(-100% - 48vh)) scale(.34)}
   }

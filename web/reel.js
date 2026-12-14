@@ -63,11 +63,34 @@ function clicks(){
   }};
 }
 
+// Each render is centered on its own silhouette. Locate its actual base once
+// on the small sprite sheet so swapping in the sharp tile never moves the model.
+function measureBases(strip){
+  const cell=strip.naturalWidth/8;
+  const sample=document.createElement('canvas');
+  sample.width=sample.height=cell;
+  const ctx=sample.getContext('2d',{willReadFrequently:true});
+  const bases=new Map();
+  return venues.map(({venue},i)=>{
+    if(!bases.has(venue)){
+      ctx.clearRect(0,0,cell,cell);
+      ctx.drawImage(strip,i%8*cell,Math.floor(i/8)*cell,cell,cell,0,0,cell,cell);
+      const {data}=ctx.getImageData(0,0,cell,cell);
+      let p=data.length-1;
+      while(p>=0 && data[p]<128)p-=4;
+      bases.set(venue,(Math.floor(p/(cell*4))+1)/cell);
+    }
+    return bases.get(venue);
+  });
+}
+
 export function createReel(canvas){
   const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks();
   const strip=new Image();
   strip.src='join/venues.webp';
-  const ready=strip.decode();
+  let bases;
+  const ready=strip.decode().then(()=>{bases=measureBases(strip);});
+  const ground=size*.9375;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let frame,timer,detail,selected,current,labelled;
   const label=document.getElementById('result');
@@ -95,11 +118,11 @@ export function createReel(canvas){
     low.clearRect(0,0,pixel.width,pixel.height);
     low.drawImage(strip,pick%8*cell,Math.floor(pick/8)*cell,cell,cell,0,0,pixel.width,pixel.height);
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(pixel,(size-width)/2,size*.52+offset-width/2,width,width);
+    ctx.drawImage(pixel,(size-width)/2,ground+offset-bases[pick]*width,width,width);
     ctx.imageSmoothingEnabled=true;
   }
   function draw(pick){
-    const width=size*.76,x=(size-width)*.5,top=size*.14;
+    const width=size*.76,x=(size-width)*.5,top=ground-bases[pick]*width;
     if(pick===selected && detail.complete && detail.naturalWidth){
       ctx.drawImage(detail,x,top,width,width);
     }else{
