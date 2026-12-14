@@ -61,12 +61,14 @@ def project_masks(venue, mesh, front, basis, tile):
         if role in DISPLAY_ROLES:
             color = np.array(material.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3])
             pigments[role] = 255*(1.055*color**(1/2.4)-.055)
-    display = np.zeros((tile*2, tile*2, 4), dtype=np.uint8)
+    samples = max(192, tile)
+    step = 96/samples
+    display = np.zeros((samples, samples, 4), dtype=np.uint8)
     lamp = Vector((-.28, -.52, .81)).normalized()
-    masks = np.zeros((tile*2, tile*2, 4), dtype=np.uint8)
-    for row in range(tile*2):
-        for col in range(tile*2):
-            start = back @ [(col+.5)/2-tile/2, (row+.5)/2-67, 2]
+    masks = np.zeros((samples, samples, 4), dtype=np.uint8)
+    for row in range(samples):
+        for col in range(samples):
+            start = back @ [(col+.5)*step-48, (row+.5)*step-67, 2]
             pt, normal, face, dist = tree.ray_cast(Vector(start), ray)
             if face is None:
                 continue

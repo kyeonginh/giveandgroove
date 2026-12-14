@@ -5,6 +5,7 @@ TOWN_RENDER_DIR=<output> blender -b -P design/town-study/evening_study.py
 """
 import json
 import math
+import os
 
 from plaza import tree_point, DROP_PIXELS
 
@@ -16,6 +17,7 @@ from mathutils import Vector
 def bake(town, admissions, windows, festive_bulbs, glow):
     scene, camera = town.scene, town.scene.camera
     width, height, tile, columns = 1600, 900, 96, 20
+    projection = os.environ.get('TOWN_PROJECTION') == '1'
     rows = math.ceil(len(admissions) / columns)
     scene.render.resolution_percentage = 100
     scene.render.resolution_x, scene.render.resolution_y = width, height
@@ -26,6 +28,8 @@ def bake(town, admissions, windows, festive_bulbs, glow):
         return [round(p.x * width, 2), round((1 - p.y) * height, 2)]
 
     def render(name, snow):
+        if projection and name not in ('buildings', 'buildings-snow'):
+            return
         town.snow_amount.default_value = snow
         scene.render.filepath = str(town.frames / (name + '.png'))
         bpy.ops.render.render(write_still=True)
@@ -111,6 +115,15 @@ def bake(town, admissions, windows, festive_bulbs, glow):
     forward = rotation @ Vector((0, 0, -1))
     units = camera.data.ortho_scale / width
     data['buildings'] = []
+    if projection:
+        # Render each live pick once in permanent pick order, retaining its road-facing mesh.
+        picks = json.loads((town.OUT/'admissions.js').read_text().split('export const venues = ')[1].strip().rstrip(';'))
+        indices = [pick['src'] for pick in picks]
+        buildings = [buildings[i] for i in indices]
+        admissions = [admissions[i] for i in indices]
+        assert all(g['venue'] == p['venue'] and g['colorway'] == p['colorway'] for g,p in zip(admissions,picks))
+        columns = 10
+        rows = math.ceil(len(picks) / columns)
     for i, (obj, guest) in enumerate(zip(buildings, admissions)):
         pos = obj.location.copy()
         x, y = project(*pos)
@@ -134,6 +147,8 @@ def bake(town, admissions, windows, festive_bulbs, glow):
     scene.render.film_transparent = True
     scene.render.resolution_x, scene.render.resolution_y = columns*tile, rows*tile
     camera.data.ortho_scale = units*columns*tile
+    if projection:
+        scene.render.resolution_x, scene.render.resolution_y = columns*256, rows*256
     # shop_details.py adds the approved rooftop book once, with its own lighting.
     # Render the shell beneath it in the shared dry and snowy sprite sheets.
     for material in bpy.data.materials:
@@ -145,6 +160,8 @@ def bake(town, admissions, windows, festive_bulbs, glow):
         material.node_tree.links.new(clear.outputs[0], output.inputs['Surface'])
     render('buildings', 0)
     render('buildings-snow', 1)
+    if projection:
+        return
     from garden_lights import light_garden_displays
     for obj, guest in zip(buildings, admissions):
         obj.hide_render = 'garden' not in guest['venue']

@@ -37,7 +37,7 @@ function drawCredits(ctx,credits){
   ctx.restore();
 }
 
-export function preparedEnding({stage,key,duration,assets,begin,render,finish,snapshot}){
+export function preparedEnding({stage,key,duration,filmWidth,assets,begin,render,finish,snapshot}){
   // Preview films belong to this tab and must never replace the projection's saved film.
   const persist=!new URLSearchParams(location.search).has('preview');
   const prepare=document.querySelector('#prepare-ending'),play=document.querySelector('#play-prepared');
@@ -49,19 +49,36 @@ export function preparedEnding({stage,key,duration,assets,begin,render,finish,sn
 
   // The projection owns playback. Only the off-screen scene advances the movie clock.
   async function encode(progress,signal){
-    const [{encodeEnding}]=await Promise.all([import('./lane/encoder.js?v=1'),assets()]);
+    const [{encodeEnding}]=await Promise.all([import('./lane/encoder.js?v=2'),assets()]);
     signal.throwIfAborted();
-    const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;
+    const canvas=document.createElement('canvas');canvas.width=filmWidth;canvas.height=filmWidth*9/16;
     const ctx=canvas.getContext('2d',{alpha:false});
     return encodeEnding(canvas,duration,ms=>{
       render(ctx,ms);drawCredits(ctx,credits);
     },progress,signal);
   }
   async function background(scene,progress,signal){
+    // Only request UHD on large outputs with an accelerated encoder available.
+    if(persist && document.querySelector('#town').width>=3200 && window.VideoEncoder){
+      try{
+        const config={codec:'avc1.640033',width:3840,height:2160,bitrate:35_000_000,
+          framerate:24,hardwareAcceleration:'prefer-hardware'};
+        if((await VideoEncoder.isConfigSupported(config)).supported){
+          return await renderInFrame(scene,progress,signal,'&uhd=1');
+        }
+      }catch(error){
+        signal.throwIfAborted();
+        console.warn('Retrying ending at 1080p',error);
+      }
+    }
+    signal.throwIfAborted();
+    return renderInFrame(scene,progress,signal,persist?'':'&preview=1');
+  }
+  async function renderInFrame(scene,progress,signal,quality){
     const frame=document.createElement('iframe');
     frame.inert=true;
     frame.style.cssText='position:fixed;left:-1400px;top:0;width:1280px;height:720px;border:0;visibility:hidden';
-    frame.src='?wall=1&encoder=1';
+    frame.src='?wall=1&encoder=1'+quality;
     const loaded=new Promise((resolve,reject)=>{
       frame.onload=()=>resolve(frame.contentWindow.villageWall);
       frame.onerror=()=>reject(new Error('Renderer failed to load'));

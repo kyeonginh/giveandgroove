@@ -46,7 +46,7 @@ export function frameCamera(ctx,shot,w,h) {
   const {zoom,focusX,focusY}=shot;
   const dx=Math.max(w*(1-zoom),Math.min(0,w/2-focusX*zoom));
   const dy=Math.max(h*(1-zoom),h/2-focusY*zoom);
-  ctx.setTransform(zoom,0,0,zoom,dx,shot.flight?dy:Math.min(0,dy));
+  ctx.transform(zoom,0,0,zoom,dx,shot.flight?dy:Math.min(0,dy));
 }
 
 // A seeded sky stays still while the camera follows the meteor.

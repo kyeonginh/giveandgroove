@@ -1,0 +1,11 @@
+from river_profile import make_profile
+banks=make_profile(bounds)
+def ridge_height(u,v,d):
+    a,b=banks(u)
+    # A shallow bed, a gravel shoulder and low wooded slopes at the back.
+    margin=a-v
+    cut=-.60*(1-smoothstep((margin+.30)/.78))
+    back=smoothstep(d/3.8)*smoothstep((-v+3)/9)
+    hills=.30+1.35*math.exp(-((u+12)/6)**2-((v+16)/8)**2)+.65*math.exp(-((u-15)/7)**2-((v+12)/8)**2)
+    hummocks=smoothstep(d/1.9)*(.13+.11*math.cos(u*.64+v*.31))*smoothstep((margin-.45)/1.1)
+    return cut+back*hills+hummocks

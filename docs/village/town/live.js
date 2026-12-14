@@ -1,5 +1,5 @@
 import {launchDuration,fallDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,drawFlying} from './arrival.js?v=3';
-import {preparedEnding} from './prepared-ending.js?v=6';
+import {preparedEnding} from './prepared-ending.js?v=7';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
@@ -14,7 +14,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=31';
+import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=32';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const giftFocus = byId('gift-focus');
@@ -23,10 +23,28 @@ const weather = byId('weather').getContext('2d');
 const W = canvas.width, H = canvas.height;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const controls = ['guests', 'sales', 'gifts'].map(byId);
-const starStudy = studyCue(new URLSearchParams(location.search).get('star'));
-const projection=new URLSearchParams(location.search).has('wall');
+const query=new URLSearchParams(location.search);
+const starStudy=studyCue(query.get('star'));
+const projection=query.has('wall');
 const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : villageHistory();
-const encoder=projection && new URLSearchParams(location.search).has('encoder');
+const encoder=projection && query.has('encoder');
+const highRes=projection && !query.has('preview');
+const filmWidth=highRes ? (query.has('uhd') ? 3840 : 1920) : 1280;
+let detail=false;
+const treeRect=[710,250,190,260];
+
+// Keep all camera, snow and lighting coordinates in the original 1600 x 900 world.
+function resizeProjection(){
+  const pixels=Math.min(innerWidth,innerHeight*16/9)*devicePixelRatio;
+  const width=encoder?filmWidth:Math.max(W,Math.min(3840,16*Math.round(pixels/16)));
+  if(width===canvas.width)return;
+  for(const context of [ctx,weather]){
+    context.canvas.width=width;
+    context.canvas.height=width*9/16;
+    context.setTransform(width/W,0,0,width/W,0,0);
+  }
+  dirty=true;schedule();
+}
 let actual,wallKey,wallScene,layoutRevision=0;
 let qrJoins=[],highlightUntil=-Infinity;
 const reelStrip=new Image();
@@ -75,7 +93,7 @@ function prepareResidents(){
 function prepareLane(){
   if(!town)return;
   const revision=layoutRevision;
-  laneRequest??=import('./lane/street.js?v=21').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  laneRequest??=import('./lane/street.js?v=22').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'],encoder && highRes?filmWidth:1024)).then(view=>{
     if(revision!==layoutRevision){view.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();return;}
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
     return view;
@@ -295,6 +313,7 @@ function snowCanvas(base){
   return c;
 }
 function finalSnow(name){
+  if(detail)return images[name+'-cover'];
   const c=snowCanvas(images[name]),brush=c.getContext('2d');
   // Water is transparent in the baked snow passes. Preserve that alpha so
   // the repeating deposit mask can only affect snow-receiving surfaces.
@@ -326,7 +345,9 @@ function settledFrames(depth){
       brush.drawImage(fullSnow[name],0,0);
       brush.save();
       if(depth<1){
-        brush.globalCompositeOperation='destination-in';brush.fillStyle=mask;
+        brush.globalCompositeOperation='destination-in';
+        if(detail)mask.setTransform(new DOMMatrix().scale(name==='ground'?3:256/town.tile));
+        brush.fillStyle=mask;
         brush.fillRect(0,0,c.width,c.height);
       }
       brush.globalCompositeOperation='destination-over';
@@ -343,6 +364,7 @@ function settledFrames(depth){
   const brush=tree.getContext('2d');
   brush.clearRect(0,0,tree.width,tree.height);brush.drawImage(images['tree-occlusion'],0,0);
   brush.save();brush.globalCompositeOperation='source-atop';
+  if(detail){brush.scale(3,3);brush.translate(-treeRect[0],-treeRect[1]);}
   const [cx,base]=town.tree, h=base-town.star[1];
   // Back banks sit behind the opaque needles of nearer tiers.
   for(const {center,vertices,shades,delay} of snowBanks){
@@ -384,8 +406,10 @@ function orbitGround(ground,depth){
   // nearby paving one block along the same street before drawing it upright.
   const patch=snowCanvas(images['tree-occlusion']);
   const c=patch.getContext('2d');c.drawImage(images['tree-occlusion'],0,0);
-  c.globalCompositeOperation='source-in';c.drawImage(ground,142,71);
-  brush.drawImage(patch,0,0);cleanDepth=depth;return cleanGround;
+  const scale=ground.width/W;
+  const [x,y]=detail?treeRect:[0,0];
+  c.globalCompositeOperation='source-in';c.drawImage(ground,(142-x)*scale,(71-y)*scale);
+  brush.drawImage(patch,x*scale,y*scale);cleanDepth=depth;return cleanGround;
 }
 function paint(t,ms=filmTime(t),capture=false) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
@@ -411,7 +435,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   frameCamera(ctx,shot,W,H);
   const view=shot.yaw && film?aerialView(shot.yaw):null;
   ctx.save();if(view)view.ground();
-  ctx.drawImage(view?orbitGround(settledScene.ground,depth):settledScene.ground,0,0);
+  ctx.drawImage(view?orbitGround(settledScene.ground,depth):settledScene.ground,0,0,W,H);
   const guestCount = state.guests;
   let settled = guestCount;
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+(projection?settleDuration:500)) settled--;
@@ -465,7 +489,7 @@ function paint(t,ms=filmTime(t),capture=false) {
       continue;
     }
     if(b.kind==='tree'){
-      ctx.drawImage(settledScene['tree-occlusion'],0,0);
+      ctx.drawImage(settledScene['tree-occlusion'],...(detail?treeRect:[0,0,W,H]));
       if(count){
         ctx.save();ctx.globalAlpha=.62*treePower;ctx.globalCompositeOperation='lighter';
         ctx.drawImage(treeUplight(count),...town.treeGlowOrigin);
@@ -504,7 +528,9 @@ function paint(t,ms=filmTime(t),capture=false) {
       const gain=1+(motion.matches?.4:1.1)*(1-impactProgress(age,motion.matches))**2;
       ctx.filter='brightness('+gain+')';
     }
-    ctx.drawImage(settledScene.buildings,...params);
+    // HD tiles are packed by admission ID. Light maps still use the original plot atlas.
+    if(detail)ctx.drawImage(settledScene.buildings,b.pick%10*256,Math.floor(b.pick/10)*256,256,256,...params.slice(4));
+    else ctx.drawImage(settledScene.buildings,...params);
     if(joined && age<arrivalDuration)ctx.filter='none';
     buildingLights(ctx,settledScene['shop-light'],b,params,sales,drop);
     if(b.index===selected){
@@ -666,7 +692,7 @@ function compositeTown(target){
 }
 const logos=Array.from(document.querySelectorAll('.credit-logos img'));
 const prepared=preparedEnding({
-  stage,duration:filmDuration,
+  stage,duration:filmDuration,filmWidth,
   snapshot:projection && !encoder?()=>wallScene:null,
   key:()=>wallKey?JSON.stringify([version,location.search,motion.matches,wallKey]):JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
   assets:async()=>{
@@ -779,20 +805,33 @@ async function start(){
     if (!response.ok) throw Error(name);
     return response.json();
   });
-  const [data, festival, entries]=await Promise.all([
+  const loadImages=(names,folder='')=>Promise.all(names.map(async name=>{
+    const img=new Image();img.src='layers/'+folder+name+(name==='pavement'?'.png':'.webp')+version;
+    await img.decode();return [name,img];
+  }));
+  async function scenery(){
+    if(highRes){
+      try{
+        const layers=await loadImages(['ground','ground-cover','buildings','buildings-cover','tree'],'projection/');
+        detail=true;
+        return layers;
+      }catch(error){console.warn('Using standard village layers',error);}
+    }
+    return loadImages(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-details']);
+  }
+  const [data, festival, common, layers]=await Promise.all([
     loadJSON('scene'), loadJSON('festival'),
-    Promise.all(['ground','ground-dusting','ground-deep','buildings','buildings-dusting','buildings-deep','shop-light','snow-window-glow','tree-glow','shop-details','pavement','tree-occlusion','brass-topper','roadside-snow','residents'].map(async name=>{
-      const img=new Image();img.src='layers/'+name+(name==='pavement'?'.png':'.webp')+version;await img.decode();return [name,img];
-    }))
+    loadImages(['shop-light','snow-window-glow','tree-glow','pavement','tree-occlusion','brass-topper','roadside-snow','residents']),
+    scenery()
   ]);
-  images=Object.fromEntries(entries);town=data;
+  images=Object.fromEntries([...common,...layers]);town=data;
   // Cut the actual needle silhouette out of the exposure pass, including its
   // gaps. Shop windows, paving and the crowd all dim around the existing fir.
-  shadeMask=snowCanvas(images.ground);
+  shadeMask=snowCanvas(images['tree-occlusion']);
   const shade=shadeMask.getContext('2d');
   shade.fillStyle='#100d13';shade.fillRect(0,0,shadeMask.width,shadeMask.height);
   shade.globalCompositeOperation='destination-out';shade.drawImage(images['tree-occlusion'],0,0);
-  outerMask=snowCanvas(images.ground);
+  outerMask=snowCanvas(shadeMask);
   const outer=outerMask.getContext('2d');outer.drawImage(shadeMask,0,0);
   outer.globalCompositeOperation='destination-out';
   outer.translate(town.tree[0],town.tree[1]-14);outer.scale(175,94);
@@ -810,13 +849,14 @@ async function start(){
     brush.fillStyle=brush.createPattern(tile,'repeat');brush.fillRect(0,0,sheet.width,sheet.height);
     return sheet;
   });
-  const signedBuildings = document.createElement('canvas');
-  signedBuildings.width = images.buildings.width;
-  signedBuildings.height = images.buildings.height;
-  const brush = signedBuildings.getContext('2d');
-  brush.drawImage(images.buildings, 0, 0);
-  brush.drawImage(images['shop-details'], 0, 0);
-  images.buildings = signedBuildings;
+  if(detail)images['tree-occlusion']=images.tree;
+  else{
+    const signedBuildings=snowCanvas(images.buildings);
+    const brush=signedBuildings.getContext('2d');
+    brush.drawImage(images.buildings,0,0);
+    brush.drawImage(images['shop-details'],0,0);
+    images.buildings=signedBuildings;
+  }
   plan=streetPlan(town);
   scatterAdmissions(town,festival);
   const basis=new Map(town.roads.map(r=>[String(r.cell),r.p]));
@@ -835,8 +875,7 @@ async function start(){
     const pts=group.pts??group.wire;
     if(pts?.length){const mid=pts[Math.floor(pts.length/2)];group.step=plan.stepAt(mid[0],mid[1]+12);}
   }
-  const params=new URLSearchParams(location.search);
-  selected=town.buildings.findIndex(b=>b.venue===params.get('venue') && b.colorway===params.get('colorway'));
+  if(!projection)selected=town.buildings.findIndex(b=>b.venue===query.get('venue') && b.colorway===query.get('colorway'));
   if(selected>=0 && state.guests<selected+1) {
     state.guests=selected+1;
     history.record('guests',state.guests);
@@ -875,6 +914,19 @@ async function start(){
   layout(slots);
   visibleStreet=streetMask();
   pathLights=pathLanterns(town,images.pavement,plan);
+  if(highRes){
+    resizeProjection();
+    if(!encoder){
+      window.addEventListener('resize',resizeProjection);
+      // Moving the window to another display can change DPR without changing its CSS size.
+      function followDisplay(){
+        matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change',()=>{
+          resizeProjection();followDisplay();
+        },{once:true});
+      }
+      followDisplay();
+    }
+  }
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){

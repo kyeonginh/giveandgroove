@@ -19,10 +19,10 @@ function texture(size,paint) {
   paint(sheet.getContext('2d'),size);
   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;return map;
 }
-export async function createLane(town,route,planters,bed,maskAtDepth,segments,roadsideImage) {
+export async function createLane(town,route,planters,bed,maskAtDepth,segments,roadsideImage,width=1024) {
   const {world}=route;
   const renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
-  renderer.setSize(1024,576,false);
+  renderer.setSize(width,width*9/16,false);
   renderer.domElement.id='street-camera';renderer.domElement.setAttribute('aria-hidden','true');
   renderer.domElement.style.removeProperty('display');renderer.domElement.hidden=true;
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,16/9,.035,42);

@@ -1,0 +1,122 @@
+# Under a winter night sky, species differ in silhouette before color.
+def wood_material(name, color, snow=False, lift=.12):
+    material=town.material(name,color)
+    if snow:
+        town.add_snow(material,town.control,town.color("C2C3BC"),.25,.82)
+    shader=material.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Emission Color"].default_value=town.color(color)
+    shader.inputs["Emission Strength"].default_value=lift
+    forest_mats.append(material)
+    return len(forest_mats)-1
+
+birch=wood_material("은빛 자작 껍질","9A9182",False,.18)
+twig=wood_material("끝가지","746858",False,.16)
+willow=wood_material("물가 버드나무","88695B",False,.18)
+moss=wood_material("겨울 관목","53634E",True)
+juniper=wood_material("향나무","465B51",True)
+heath=wood_material("겨울 관목의 잎","705647",True,.10)
+needles=[wood_material("가문비 겉가지",color,True,.14) for color in ("314C42","3B5748","526452","485B46")]
+for i in range(1,5):
+    shader=forest_mats[i].node_tree.nodes["Principled BSDF"]
+    shader.inputs["Emission Color"].default_value=town.color("345443")
+    shader.inputs["Emission Strength"].default_value=.06
+
+def limb(start, end, radius, tip, material):
+    first=len(indices)
+    branch(start,end,radius,tip)
+    indices[first:]=[material]*(len(indices)-first)
+
+def deciduous(x,y,z,h,angle,riparian=False):
+    # One tapered stem, three ascending leaders and wispy asymmetric forks.
+    bare=willow if riparian else birch
+    def tip(start,t,r,dz):
+        return (start[0]+r*math.cos(t),start[1]+r*math.sin(t),start[2]+dz)
+    root=(x,y,z)
+    fork=tip(root,angle,.07*h,.43*h)
+    limb(root,fork,.041*h,.030*h,bare)
+    for j in range(rng.choice((3,4,4))):
+        t=angle+2.39*j+rng.uniform(-.35,.35)
+        rise=(.30+.10*j+rng.uniform(-.07,.09))*h
+        reach=(.31-.04*j+rng.uniform(-.07,.08))*h
+        elbow=tip(fork,t,reach*.62,rise*.43)
+        end=tip(elbow,t+.21,reach*.38,rise*.57)
+        limb(fork,elbow,.025*h,.017*h,bare)
+        limb(elbow,end,.017*h,.009*h,bare)
+        for k in [-1,1]:
+            if k<0 and rng.random()<.35: continue
+            side=tip(elbow,t+k*1.03,rng.uniform(.10,.19)*h,rng.uniform(.12,.22)*h)
+            if k==1 and j%2==0:
+                limb(elbow,side,.012*h,.003*h,twig)
+            top=tip(end,t+k*.91,.12*h,.18*h)
+            if k==1 and j%2==1:
+                limb(end,top,.012*h,.003*h,twig)
+
+def spruce(x,y,z,h,angle,mat,spread):
+    # Each skirt has bough tips that dip at staggered angles.
+    cone(x,y,z,.047*h,.031*h,h*.34,angle,0)
+    # Match the placement seed while consolidating five jagged skirts into three.
+    variation=[rng.uniform(.90,1.10) for _ in range(50)]
+    for tier,(base,rise,width) in enumerate(((.14,.50,.30),(.41,.41,.23),(.65,.36,.15))):
+        start=len(points)
+        sides=9
+        for j in range(sides):
+            t=angle+.49*tier+math.tau*j/sides
+            r=width*h*spread*(.90 if j%2 else 1)*variation[10*tier+j]
+            points.append((x+r*math.cos(t),y+r*math.sin(t),z+h*(base+.015*math.cos(t*3))))
+        points.append((x+.022*h*math.cos(angle),y+.022*h*math.sin(angle),z+(base+rise)*h))
+        for j in range(sides):
+            faces.append((start+j,start+(j+1)%sides,start+sides))
+            indices.append(mat)
+
+
+def pillows(x,y,z,size,material):
+    # A low spreading juniper or heath cluster with a broken outline.
+    angle=rng.random()*math.tau
+    for j in range(3):
+        t=angle+j*2.15
+        r=size*rng.uniform(.46,.68)
+        if j==2:
+            continue
+        r*=1.12
+        cx=x+size*.48*math.cos(t);cy=y+size*.48*math.sin(t)
+        cone(cx,cy,z-.02,r*.56,r,r*.53,t,material)
+        cone(cx,cy,z-.02+r*.53,r,r*.12,r*.48,t,material)
+
+# Keep snow legible in broad patches at projection distance.
+for foliage in [*forest_mats[1:9],*forest_mats[moss:]]:
+    for noise in foliage.node_tree.nodes:
+        if noise.type=="TEX_NOISE":
+            noise.inputs["Scale"].default_value=1.45
+            noise.inputs["Detail"].default_value=.7
+
+trees=0
+for row in range(-36,36):
+    for col in range(-32,33):
+        u=.86*(col+(row%2)*.5+rng.uniform(-.42,.42))
+        v=.85*(row+rng.uniform(-.42,.42))
+        x,y=(u+v)/root2,(u-v)/root2
+        d=distance_to_town(x,y)
+        a,b=banks(u)
+        shore=a-v
+        if d<=.10 or shore<.16 or on_lane(x,y):
+            continue
+        z=ridge_height(u,v,d)
+        angle=rng.uniform(0,math.tau)
+        grove=math.cos(.37*u+.33*v)+.73*math.sin(.58*v-.23*u)+.28*math.cos(.75*u)
+        chance=rng.random()
+        low=d<.62 or shore<.52
+        if v>b: low=low or shore<1.0+.32*math.sin(.41*u)
+        if low or chance<(.29 if shore<1.6 else .15):
+            pillows(x,y,z,rng.uniform(.33,.57),rng.choice([moss,juniper,heath]))
+            continue
+        height=rng.uniform(1.56,2.70)*(.76+.24*min(1,d/2))
+        height=float(height*(.53+.47*min(1,shore/2.7)))
+        if shore<1.5 and chance<.74 or grove>.69 and chance<.85:
+            deciduous(x,y,z,height,angle,shore<1.4)
+        elif grove<-.74 and chance<.62:
+            winter_tree(x,y,z,height*.85,angle,rng.choice([1,2,3,4]),True)
+        else:
+            spruce(x,y,z,height,angle,rng.choice(needles),rng.uniform(.77,1.30))
+        trees+=1
+        if rng.random()<.34:
+            pillows(x+.23,y+.17,z,rng.uniform(.23,.42),rng.choice([juniper,moss,heath]))

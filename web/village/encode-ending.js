@@ -2,7 +2,7 @@
 import {BufferTarget, CanvasSource, Mp4OutputFormat, Output, WebMOutputFormat, canEncodeVideo} from 'mediabunny';
 
 export async function encodeEnding(canvas,duration,render,progress,signal){
-  const fps=24, bitrate=5_000_000;
+  const fps=24, bitrate=canvas.width>=3840?35_000_000:canvas.width>=1920?12_000_000:5_000_000;
   const formats=[
     ['avc','video/mp4; codecs="avc1.42001f"',Mp4OutputFormat],
     ['vp8','video/webm; codecs="vp8"',WebMOutputFormat],
