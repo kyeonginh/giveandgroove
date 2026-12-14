@@ -197,12 +197,22 @@ body.reel[data-page] {
   .rocker:before,.rocker:after {transition:top .13s,bottom .13s}
   [data-phase=lighting] #spin {animation:show-spin .32s .63s both}
   .glass:has(.pop-away) {opacity:1}
-  .pop-away {transform-origin:50% 72%;animation:pop-away .24s both}
+  .pop-away {pointer-events:none;aspect-ratio:1}
+  .pop-away canvas {display:block;width:100%;transform-origin:50% 64%;animation:soften .16s ease-out both}
+  .pop-away:after {
+    content:'';position:absolute;inset:0;
+    background:url(rays.svg) center/contain no-repeat;
+    transform-origin:50% 65%;animation:pop-away .24s ease-out both;
+  }
+  @keyframes soften {
+    from {opacity:1;filter:blur(0)}
+    to {opacity:0;filter:blur(4px);transform:translateY(-1%) scale(1.025)}
+  }
   @keyframes pop-away {
-    0% {transform:scale(1);animation-timing-function:ease-out}
-    36% {transform:translateY(-3%) scale(1.08);animation-timing-function:ease-in}
-    75% {opacity:1}
-    100% {transform:translateY(-6%) scale(0);opacity:0}
+    0% {opacity:0;transform:scale(.97)}
+    23% {opacity:1}
+    50% {opacity:1}
+    100% {opacity:0;transform:scale(1.16)}
   }
   @keyframes ignite {
     0% {opacity:0}

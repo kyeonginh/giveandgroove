@@ -119,10 +119,15 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
           // Animate a snapshot so clearing the reel never races the next spin.
           const copy=canvas.cloneNode(false);
           copy.removeAttribute('id');
-          copy.className='pop-away';
           copy.getContext('2d').drawImage(canvas,0,0);
-          copy.onanimationend=copy.onanimationcancel=()=>copy.remove();
-          el('lift').append(copy);
+          const effect=root.createElement('span');
+          effect.className='pop-away';
+          effect.setAttribute('aria-hidden','true');
+          effect.append(copy);
+          effect.onanimationend=effect.onanimationcancel=e=>{
+            if(e.animationName==='pop-away')effect.remove();
+          };
+          el('lift').append(effect);
         }
         reel.stop();
         rolling=false;
