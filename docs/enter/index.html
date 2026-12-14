@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="join/reel.css?v=12">
 <script type="module">
 if (new URLSearchParams(location.search).has('preview')) {
-  await import('./preview.js?v=3');
+  await import('./preview.js?v=4');
 } else {
   await import('./config.js');
   await import('./app.js?v=16');
@@ -22,8 +22,8 @@ if (new URLSearchParams(location.search).has('preview')) {
 <body data-page="join" class="reel">
 <main>
 <header>
-<a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a>
-<span id="connection">Connecting…</span>
+<a class="brand"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a>
+<span id="connection"></span>
 <button id="sound" aria-label="Sound" aria-pressed="true" hidden>
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/>
@@ -35,10 +35,14 @@ if (new URLSearchParams(location.search).has('preview')) {
 <section id="content" hidden>
 <script>
 if (new URLSearchParams(location.search).has('preview')) {
-  document.getElementById('connection').textContent='';
   const content=document.getElementById('content');
   content.dataset.phase='welcome';
   content.hidden=false;
+} else {
+  const brand=document.querySelector('.brand');
+  brand.href='./';
+  brand.setAttribute('aria-label','메인으로');
+  document.getElementById('connection').textContent='Connecting…';
 }
 </script>
 <div class="globe-frame">

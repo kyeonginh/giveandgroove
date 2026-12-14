@@ -12,8 +12,6 @@ function setupPhone(){
     location.replace(new URL('preview/',document.baseURI));
     return;
   }
-  document.querySelector('.brand').removeAttribute('href');
-  el('connection').textContent='';
   session.render=setupEntry({
     uid:'visitor',state:()=>session,canWrite:()=>!session.phone.inert,
     status:message=>{el('status').textContent=message;},
@@ -146,7 +144,15 @@ function setupStudio(){
   reset();
   document.querySelector('main').hidden=false;
   display.src='village/town/?wall=1&preview=1';
-  phone.src='enter/?preview=1';
+  // Browser history can restore a previous menu navigation inside the phone.
+  const entryURL=new URL('enter/?preview=1&v=4',document.baseURI).href;
+  phone.onload=()=>{
+    if(phone.contentDocument?.querySelector('body.home')){
+      session.render=null;
+      phone.contentWindow.location.replace(entryURL);
+    }
+  };
+  phone.src=entryURL;
 }
 
 if(acceptEventLink()){
