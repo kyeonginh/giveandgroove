@@ -9,8 +9,8 @@
 <link rel="preload" as="image" href="join/snow-globe.webp">
 <link rel="preload" as="image" href="join/venues.webp?v=2">
 <link rel="stylesheet" href="event.css?v=3">
-<link rel="stylesheet" href="join/reel.css?v=6">
-<script src="config.js"></script><script type="module" src="app.js?v=8"></script>
+<link rel="stylesheet" href="join/reel.css?v=7">
+<script src="config.js"></script><script type="module" src="app.js?v=9"></script>
 </head>
 <body data-page="join" class="reel">
 <main>
@@ -26,13 +26,12 @@
 <p id="status" role="status" lang="ko"></p>
 <button id="retry" hidden>다시 시도 · Retry</button>
 <section id="content" hidden>
-<h1>Welcome to <span>the village</span></h1>
 <div class="globe-frame">
   <img class="globe" src="join/snow-globe.webp" width="1254" height="1254" alt="">
   <div class="glass">
     <canvas aria-hidden="true" width="800" height="800" id="venue"></canvas>
   </div>
-  <h2 id="result"></h2>
+  <h1 id="result"></h1>
 </div>
 <div class="message" aria-live="polite">
   <p id="instruction"></p>

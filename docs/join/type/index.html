@@ -37,20 +37,23 @@ p{color:#ccdbcc;font-size:14px}
 </style>
 </head>
 <body>
-<header><h1>입장 화면 서체 비교</h1><a href="../?mode=rehearsal">리허설 열기 ↗</a></header>
+<header><h1>스노볼 명패 서체 비교</h1><a href="../?mode=rehearsal">리허설 열기 ↗</a></header>
 <nav aria-label="시안 선택"></nav>
 <main></main>
-<p>서체 이름을 누르면 원본을 볼 수 있어요. 여기서 고른 시안은 실제 입장 화면에 적용되지 않아요.</p>
+<p>버튼에는 모두 Pretendard를 썼어요. 서체 이름을 누르면 원본을 볼 수 있어요.</p>
 <script>
 const styles=[
- ['A','크리스마스 카드','Fraunces','Gowun Batang'],
- ['B','손글씨','Pacifico','Jua'],
- ['C','둥근 장난감','Baloo 2','Jua'],
- ['D','클래식 서점','DM Serif Display','Pretendard']
+ ['A','기본 고딕','Pretendard'],
+ ['B','클래식 명패','Gowun Batang','Fraunces'],
+ ['C','둥근 글씨','Jua','Baloo 2'],
+ ['D','픽셀 명패 · 현재 적용','Galmuri','Pixelify Sans']
 ];
-const fonts=name=>name==='Pretendard'?'https://github.com/orioncactus/pretendard':'https://fonts.google.com/specimen/'+name.replaceAll(' ','+');
+const fonts=name=>({
+ Pretendard:'https://github.com/orioncactus/pretendard',
+ Galmuri:'https://github.com/quiple/galmuri'
+})[name] || 'https://fonts.google.com/specimen/'+name.replaceAll(' ','+');
 const nav=document.querySelector('nav'),main=document.querySelector('main');
-for(const [id,label,latin,korean] of styles){
+for(const [id,label,...faces] of styles){
  const button=document.createElement('button'),card=document.createElement('article');
  button.textContent=id;
  button.setAttribute('aria-label',id+' '+label);
@@ -58,10 +61,10 @@ for(const [id,label,latin,korean] of styles){
   for(const b of nav.children)b.setAttribute('aria-pressed',String(button===b));
   for(const item of main.children)item.classList.toggle('active',item===card);
  };
- card.innerHTML=`<section><b>${id}</b><div><strong>${label}</strong><small><a href="${fonts(latin)}">${latin}</a> × <a href="${fonts(korean)}">${korean}</a></small></div></section><img src="${id}.webp?v=2" width="780" height="1688" alt="${label} 스타일로 음반 가게를 뽑은 화면">`;
+ card.innerHTML=`<section><b>${id}</b><div><strong>${label}</strong><small>${faces.map(name=>`<a href="${fonts(name)}">${name}</a>`).join(' × ')}</small></div></section><img src="${id}.webp?v=3" width="780" height="1688" alt="${label} 스타일로 음반 가게를 뽑은 화면">`;
  nav.append(button);main.append(card);
 }
-nav.firstChild.click();
+nav.lastChild.click();
 </script>
 </body>
 </html>

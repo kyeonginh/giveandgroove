@@ -147,6 +147,7 @@ function setupEntry(user) {
     const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':'start';
     const locked=!loaded || !summary || !canWrite() || rolling || pending || Boolean(entry);
     el('content').dataset.phase=phase;
+    el('content').toggleAttribute('data-closed',Boolean(control?.closed));
     spin.hidden=phase!=='start' && !rolling;
     place.hidden=phase!=='ready' && !pending;
     again.hidden=phase!=='ready';

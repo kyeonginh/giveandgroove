@@ -1,11 +1,14 @@
 @font-face{font-family:Galmuri;src:url(fonts/galmuri.woff2) format('woff2');font-weight:700;font-display:swap}
 @font-face{font-family:Pixelify;src:url(fonts/pixelify.woff2) format('woff2');font-weight:400 700;font-display:swap}
+/* VillageSans is our local subset of Pretendard Variable. */
 @font-face{font-family:VillageSans;src:url(fonts/village-sans.woff2) format('woff2');font-weight:100 900;font-display:swap}
 body.reel[data-page] {
   --display:Pixelify,VillageSans,sans-serif;
   --body:VillageSans,system-ui,sans-serif;
   --gold:#ffd68a;
-  --art:min(112vw,53svh,494px);
+  --action-space:calc(clamp(50px,7svh,62px) + 49px);
+  --action-gap:clamp(4px,1.2svh,12px);
+  --art:min(112vw,60svh,494px);
   font:500 16px/1.48 var(--body);
   letter-spacing:-.012em;
   background:radial-gradient(ellipse at 50% 43%,#123e2e,#04261d 56%,#031b16);
@@ -19,8 +22,8 @@ body.reel[data-page] {
   padding:clamp(8px,2svh,23px) 18px max(10px,env(safe-area-inset-bottom));
   display:flex;flex-direction:column;justify-content:center;
 }
-.reel header {position:relative;min-height:44px;padding:0;margin-bottom:clamp(9px,2svh,21px)}
-.reel header img {width:clamp(102px,15.5svh,134px)}
+.reel header {position:relative;min-height:44px;padding:0;margin-bottom:clamp(8px,1.6svh,16px)}
+.reel header img {width:clamp(118px,19svh,162px)}
 .reel #mode {position:absolute;left:0;font-size:12px;color:var(--gold)}
 .reel #connection {position:absolute;top:100%;z-index:1;color:#ffe7b3;font-size:.8rem;background:#04261d}
 .reel #sound {
@@ -31,19 +34,6 @@ body.reel[data-page] {
 #sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on {display:none}
 .reel #status {color:#ffdbb0;font-size:.95rem}
 .reel #retry {background:#143d2f;border-color:#cba462}
-.reel h1 {
-  position:relative;width:fit-content;margin:0 auto;
-  font:650 max(26px,min(10.8vw,5.3svh,48px))/.98 var(--display);
-  letter-spacing:-.045em;
-}
-.reel h1 span {display:block}
-.reel h1:before,.reel h1:after {
-  content:'';position:absolute;width:.38em;height:.48em;background:var(--gold);
-  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
-}
-.reel h1:before {right:110%;top:38%}
-.reel h1:after {left:110%;top:63%;transform:scale(.7)}
-
 /* Anchor the moving layers and name to the square illustration, independent of the viewport. */
 .globe-frame {
   position:relative;left:50%;transform:translateX(-50%);
@@ -79,17 +69,21 @@ body.reel[data-page] {
 #result.long [lang=ko] {font-size:4cqw}
 #result.long span+span {font-size:3.35cqw;letter-spacing:-.01em}
 
+/* Keep routine guidance available to screen readers without a second caption. */
+#content:not([data-phase=done]):not([data-closed]) .message {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
 .message {display:grid;gap:3px;align-content:center;margin:0 auto;min-height:44px}
 #instruction {font-size:clamp(15px,4.2vw,18px);line-height:1.35;text-wrap:balance}
 #hint {font-size:clamp(13px,3.55vw,15px);color:#ccdbcc;text-wrap:balance}
 .reel-actions {
   display:grid;justify-items:center;align-content:start;gap:5px;
-  width:min(100%,360px);margin:clamp(14px,2.45svh,25px) auto 0;
-  min-height:calc(clamp(50px,7svh,62px) + 49px);
+  width:min(100%,360px);margin:var(--action-gap) auto 0;
+  min-height:var(--action-space);
 }
 .reel-actions .primary,#enter {
   margin:0;min-height:clamp(50px,7svh,62px);width:100%;
-  font:700 1.4rem/1.15 var(--display);letter-spacing:-.025em;
+  font:700 1.3125rem/1.16 var(--body);letter-spacing:-.02em;
   border-radius:100px;border:1px solid #fdd38b;color:#102b20;
   background:linear-gradient(170deg,#ffe2a1,#f1b854);
   box-shadow:inset 0 1px #fff5c9,0 3px 0 #9a622a,0 7px 16px #00130e66;
@@ -97,12 +91,14 @@ body.reel[data-page] {
 #reroll {
   display:flex;gap:9px;align-items:center;justify-content:center;
   border:0;background:none;color:inherit;min-width:160px;
-  font:600 19px var(--display);letter-spacing:-.02em;
+  font:550 1.0625rem/1.22 var(--body);letter-spacing:-.01em;
 }
 .reel-actions button:active:not(:disabled) {transform:translateY(2px)}
 .reel-actions button:disabled {opacity:.72}
 .reel button:focus-visible {outline:2px solid #fff6d6;outline-offset:4px}
 [data-phase=done] #venue {opacity:0}
+[data-phase=done] .reel-actions {display:none}
+[data-phase=done] .message {min-height:var(--action-space);align-content:start;margin-top:var(--action-gap)}
 [data-phase=done] #instruction {font:600 24px/1.15 var(--display);color:var(--gold)}
 
 /* Only the glass has drifting flakes. The nameplate and the venue remain sharp. */
@@ -130,8 +126,6 @@ body.reel[data-page] {
   }
 }
 @media(max-height:650px){
-  body.reel[data-page]{--art:min(108vw,50svh)}
   .reel header {margin-bottom:6px}
-  .reel-actions {margin-top:10px}
   #reroll {padding:6px 12px}
 }
