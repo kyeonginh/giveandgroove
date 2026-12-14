@@ -18,6 +18,7 @@ function setupPhone(){
     fail:()=>{el('status').textContent='이미지를 불러오지 못했어요. 새로고침해 주세요.';},
     submit:session.submit
   });
+  if(el('enter').dataset.queued)el('enter').click();
 }
 
 // Only this tab and its own phone share the sample log. Neither frame starts Firebase.
@@ -145,7 +146,7 @@ function setupStudio(){
   document.querySelector('main').hidden=false;
   display.src='village/town/?wall=1&preview=1';
   // Browser history can restore a previous menu navigation inside the phone.
-  const entryURL=new URL('enter/?preview=1&v=4',document.baseURI).href;
+  const entryURL=new URL('enter/?preview=1&v=5',document.baseURI).href;
   phone.onload=()=>{
     if(phone.contentDocument?.querySelector('body.home')){
       session.render=null;
