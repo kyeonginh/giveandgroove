@@ -205,12 +205,36 @@ export function shadeVillage(ctx,shot,shadeMask,outerMask){
   ctx.restore();
 }
 
+// Catch the light on the three upper tips of the folded brass star.
+function tipGlint(ctx,x,y,phase){
+  if(phase<=0 || phase>=1)return;
+  const strength=Math.sin(Math.PI*phase)**2;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.globalAlpha*=strength;
+  ctx.globalCompositeOperation='lighter';
+  const light=ctx.createRadialGradient(0,0,0,0,0,6);
+  light.addColorStop(0,'#ffedbd');
+  light.addColorStop(.35,'#ffc76188');
+  light.addColorStop(1,'#ffaf3600');
+  ctx.fillStyle=light;
+  ctx.fillRect(-6,-6,12,12);
+  ctx.restore();
+}
+
 export function drawGiftStar(ctx,town,atlas,age,brightness,reduced){
   const reveal=smooth(part(age,0,350));
-  const lift=reduced?0:13*smooth(part(age,0,880));
+  const rise=reduced?1:smooth(part(age,0,880));
+  const hover=reduced?0:1.4*rise*Math.sin((age-880)*.0028);
   ctx.save();
-  ctx.translate(town.star[0],town.star[1]-7-lift);
+  ctx.translate(town.star[0],town.star[1]-16-16*rise-hover);
   ctx.globalAlpha=reveal*brightness;
-  drawTopper(ctx,atlas,0,32,27);
+  ctx.scale(.8+.2*rise,.8+.2*rise);
+  drawTopper(ctx,atlas,.17,44,39+hover);
+  if(!reduced){
+    tipGlint(ctx,-17,-6,(age-480)/740);
+    tipGlint(ctx,0,-16,(age-1240)/950);
+    tipGlint(ctx,17,-5,(age-2380)/800);
+  }
   ctx.restore();
 }

@@ -36,7 +36,5 @@ export function treeTopper(){
   const lamps=new T.InstancedMesh(new T.SphereGeometry(.012,6,4),new T.MeshBasicMaterial({color:0xffefd0}),pinholes.length);
   pinholes.forEach((p,i)=>lamps.setMatrixAt(i,new T.Matrix4().makeTranslation(...p)));
   star.add(lamps);
-  const collar=new T.Mesh(new T.CylinderGeometry(.040,.052,.17,10),new T.MeshStandardMaterial({color:0xb79557}));
-  collar.position.y=-.20;star.add(collar);
   return {star,shell};
 }
