@@ -26,8 +26,10 @@ with sync_playwright() as runner:
     except PlaywrightTimeoutError:
         print("Timed out waiting for entry status")
     print("Anonymous login completed:", page.locator("#content").is_visible())
-    print("Building image ready:", page.locator("#venue").evaluate(
-        "c => c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)"))
+    has_art = "c => c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)"
+    assert not page.locator("#venue").evaluate(has_art)
+    assert not page.locator("#result").text_content()
+    print("Globe is empty before Spin.")
     print("Entry available:", page.locator("#enter").is_enabled())
     closed = "Entry is closed" in page.locator("#instruction").inner_text()
     print("Event closed:", closed)
@@ -37,6 +39,8 @@ with sync_playwright() as runner:
         page.locator("#enter").click()
         page.wait_for_selector('#content[data-phase="ready"] #place', timeout=12000)
         assert page.locator("#reroll").is_visible()
+        assert page.locator("#venue").evaluate(has_art)
+        assert page.locator("#result").text_content()
         page.wait_for_function("""() => performance.getEntriesByType('resource')
             .some(entry => entry.name.includes('/join/tiles/') && entry.responseEnd)""")
         print("Spin and placement controls ready. No event written.")

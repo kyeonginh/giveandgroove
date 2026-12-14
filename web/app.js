@@ -176,7 +176,7 @@ function setupEntry(user) {
       if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
       reel.caption(entry.pick);
     }else if(loaded && !rolling){
-      reel.show(choice??undefined);
+      reel.show(choice);
     }
 
     let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';

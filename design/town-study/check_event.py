@@ -159,7 +159,15 @@ def check_pages(browser, base, password):
     admin.locator("#qr").click()
     assert admin.locator("#join-link").get_attribute("href") == base + "join/?mode=rehearsal"
     admin.locator("#qr-modal button").click()
+    def expect_empty_globe(page):
+        expect(page.locator("#enter")).to_be_enabled()
+        expect(page.locator("#content")).to_have_attribute("data-phase", "start")
+        expect(page.locator("#result")).to_be_empty()
+        assert page.locator("#venue").evaluate(
+            "c => !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)")
+
     phone = open_page("join")
+    expect_empty_globe(phone)
     other_tab = phone.context.new_page()
     other_tab.goto(phone.url)
     phone.bring_to_front()
@@ -257,7 +265,7 @@ def check_pages(browser, base, password):
     expect(payment.locator("#add")).to_be_disabled()
     expect(phone.locator("#enter")).to_be_disabled()
     admin.locator("#reset-event").click()
-    expect(phone.locator("#enter")).to_be_enabled()
+    expect_empty_globe(phone)
     expect(admin.locator("#sales")).to_have_text("0건")
     phone.emulate_media(reduced_motion="reduce")
     phone.locator("#enter").click()

@@ -120,7 +120,15 @@ export function createReel(canvas){
       ctx.drawImage(strip,(pick%8)*cell,Math.floor(pick/8)*cell,cell,cell,x,top,width,width);
     }
   }
-  function show(pick=24){
+  function show(pick){
+    if(pick==null){
+      current=labelled=undefined;
+      tiles.clear();
+      label.replaceChildren();
+      label.classList.remove('long');
+      ctx.clearRect(0,0,size,size);
+      return;
+    }
     if(current!==pick){
       current=pick;
       const tile=preload(pick);
@@ -141,10 +149,10 @@ export function createReel(canvas){
   }
   function spin(done){
     sound.enable();
-    const reel=[current];
+    const reel=[current??random()];
     for(const _ of delays){
       let next;
-      do{next=random();}while(title(next)===title(reel.at(-1)) || title(next)===title(current));
+      do{next=random();}while(title(next)===title(reel.at(-1)) || (current!=null && title(next)===title(current)));
       reel.push(next);
     }
     const pick=reel.at(-1);
