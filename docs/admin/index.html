@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>행사 관리 · Give &amp; Groove</title>
+<link rel="icon" href="village/town/layers/brass-topper.webp">
+<link rel="stylesheet" href="event.css">
+<script src="config.js"></script><script type="module" src="app.js"></script>
+</head>
+<body data-page="admin">
+<main>
+<header><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"><span id="mode"></span><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button></header>
+<p id="status" role="status"></p>
+<form id="login" class="panel narrow" hidden>
+<h1>행사 관리</h1>
+<label>이메일<input id="email" type="email" required autocomplete="username"></label>
+<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
+<button class="primary">로그인</button></form>
+<section id="content" hidden>
+<nav>
+<h1>행사 관리</h1>
+<a id="switch"></a><button id="qr">입장 QR</button><a data-route="screen/" target="_blank">송출 화면 ↗</a>
+</nav>
+<div class="stats" id="stats"></div>
+<div class="dashboard">
+<section class="panel">
+<div class="row"><h2>송출 화면</h2><span id="health">연결 대기</span></div>
+<div class="monitor"><img id="preview" alt="송출 미리보기" hidden><span id="waiting">송출 화면을 열어 주세요.</span></div>
+<div class="row"><h2>엔딩</h2><span id="film-status"></span></div>
+<div class="buttons" id="commands">
+<button data-command="prepare">영상 미리 준비</button>
+<button data-command="play" class="primary">재생</button>
+<button data-command="pause">일시정지</button>
+<button data-command="stop">정지</button>
+</div>
+</section>
+<section class="panel log"><h2>최근 활동</h2><ol id="recent"></ol></section>
+</div>
+<footer><a data-route="staff/donation/" target="_blank">기부 담당 ↗</a><a data-route="staff/payment/" target="_blank">결제 담당 ↗</a>
+<button id="close-event"></button><button class="danger" id="reset-event">전체 초기화</button></footer>
+<dialog id="qr-modal"><h2>입장 QR</h2><canvas id="code"></canvas><a download="give-groove.png" id="download">QR 저장</a><a id="join-link" target="_blank">입장 화면 ↗</a><button onclick="this.closest('dialog').close()">닫기</button></dialog>
+<dialog id="edit"><form><h2 id="edit-title"></h2><label>수정할 수치<input required id="amount" type="number" min="0" max="999999" step="1"></label><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">취소</button><button class="primary">적용</button></div></form></dialog>
+</section>
+</main>
+</body></html>

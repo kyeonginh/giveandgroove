@@ -3,6 +3,7 @@
     "esbuild": "0.28.2",
     "firebase": "13.4.0",
     "mediabunny": "1.66.5",
+    "qrcode": "1.5.4",
     "three": "0.180.0"
   },
   "private": true,

@@ -23,7 +23,13 @@ const W = canvas.width, H = canvas.height;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const controls = ['guests', 'sales', 'gifts'].map(byId);
 const starStudy = studyCue(new URLSearchParams(location.search).get('star'));
-const history = villageHistory();
+const projection=new URLSearchParams(location.search).has('wall');
+const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : villageHistory();
+let actual,wallKey,layoutRevision=0;
+if(projection){
+  document.body.classList.add('projection');
+  stage.classList.add('expanded');
+}
 const state = {...history.latest};
 const units = {guests: '명', sales: '건', gifts: '회'};
 const clamp = x => Math.max(0, Math.min(1, x));
@@ -57,10 +63,12 @@ function prepareResidents(){
 }
 function prepareLane(){
   if(!town)return;
+  const revision=layoutRevision;
   laneRequest??=import('./lane/street.js?v=19').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+    if(revision!==layoutRevision){view.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();return;}
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
     return view;
-  }).catch(()=>{laneRequest=null;}); // Live preview can use the aerial fallback.
+  }).catch(()=>{if(revision===layoutRevision)laneRequest=null;}); // Live preview can use the aerial fallback.
   return laneRequest;
 }
 function filmTime(t) {
@@ -119,7 +127,11 @@ function change(key, value, play = false) {
   }
   if (key === 'guests') {
     arrivals.length = value;
-    for (let i=old; i<value; i++) arrivals[i] = now + Math.min(260,(i-old)*18);
+    // Give the phone time to reveal its pick before it lands on the wall.
+    const last=arrivals[old-1]??-Infinity;
+    const gap=last-now>2000?30:150;
+    const first=Math.max(now+(play?1150:0),last+gap);
+    for (let i=old; i<value; i++) arrivals[i] = projection ? first+(i-old)*gap : now+Math.min(260,(i-old)*18);
   }
   if (key === 'gifts') {
     giftFrom = giftLightAt(now);
@@ -146,7 +158,7 @@ function refreshControls() {
   }
   purchaseButton.disabled = state.sales >= purchaseLimit;
 
-  const {guests, sales, gifts} = state;
+  const {guests, sales, gifts} = actual??state;
   const snowLine = gifts === 1 ? 'The first donation brought the first snowflake.' :
     gifts >= 150 ? `${gifts} donations wrapped the village in snow.` :
     `${gifts} donations brought snow to the village.`;
@@ -156,7 +168,7 @@ function refreshControls() {
     ['gifts', snowLine]
   ]) {
     const row = byId('total-' + key);
-    row.hidden = state[key] === 0;
+    row.hidden = (actual??state)[key] === 0;
     row.textContent = line;
   }
 }
@@ -591,7 +603,7 @@ function compositeTown(target){
 const logos=Array.from(document.querySelectorAll('.credit-logos img'));
 const prepared=preparedEnding({
   stage,duration:filmDuration,
-  key:()=>JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
+  key:()=>wallKey?JSON.stringify([version,location.search,motion.matches,wallKey]):JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
   assets:async()=>{
     const view=await prepareLane();
     if(!view)throw new Error('Street scene unavailable');
@@ -613,6 +625,7 @@ const prepared=preparedEnding({
   }
 });
 function expanded(on){
+  if(projection)return;
   const player=document.querySelector('.ending-player');
   if(on) stage.append(player);
   else document.querySelector('main').insertBefore(player,document.querySelector('footer'));
@@ -776,25 +789,70 @@ async function start(){
   bed=treeBed(route.world(town.tree));
   planters=plazaPieces(town);
   // Static objects participate in the same back-to-front pass at every occupancy.
-  sorted=[
-    ...town.buildings.map((b,index)=>({...b,...festival.buildings[index],index})),
+  const slots=town.buildings.map((b,i)=>({...b,...festival.buildings[i]}));
+  const plazaObjects=[
     ...bed.stones.map(stone=>({kind:'stone',stone,depth:-route.map([stone.x,stone.z])[1]})),
     ...planters.map(piece=>({kind:'plaza',piece,depth:-route.map([piece.x,piece.z])[1]})),
     {kind:'tree',depth:-town.tree[1]}
-  ].sort((a,b)=>b.depth-a.depth);
-  for(const b of sorted){
+  ];
+  for(const b of plazaObjects){
     if(b.kind==='tree')b.p=town.tree;
     if(b.kind==='stone')b.p=route.map([b.stone.x,b.stone.z]);
     if(b.kind==='plaza')b.p=route.map([b.piece.x,b.piece.z]);
   }
   drawStreetLights=streetLights(town,festival);
-  drawReflections=frontageReflections(town,festival,images.pavement);
+  function layout(buildings){
+    town.buildings=buildings;
+    festival.buildings=buildings;
+    sorted=buildings.map((b,index)=>({...b,index})).concat(plazaObjects).sort((a,b)=>b.depth-a.depth);
+    drawReflections=frontageReflections(town,festival,images.pavement);
+  }
+  layout(slots);
   visibleStreet=streetMask();
   pathLights=pathLanterns(town,images.pavement,plan);
   refreshControls(); byId('loading').hidden=true; schedule();
-  byId('prepare-ending').disabled=false;prepared.restore();
+  byId('prepare-ending').disabled=false;
+  if(projection){
+    const {assignPlots,wallPlayer}=await import('./wall.js');
+    let layoutKey;
+    return wallPlayer((totals,picks,first,event,round)=>{
+      const key=JSON.stringify([round,totals,picks]);
+      if(key===wallKey)return;
+      prepared.invalidate('집계가 바뀌었어요. 영상을 다시 준비해 주세요.');
+      wallKey=key;
+      actual=totals;
+      const nextLayout=picks.join(',');
+      if(layoutKey!==nextLayout){
+        layoutRevision++;
+        lane?.canvas.remove();
+        lane?.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+        lane=laneRequest=null;
+        layout(assignPlots(slots,picks,route));
+        layoutKey=nextLayout;
+      }
+      if(first){
+        walks.reset();arrivals=[];lightStart=burstStart=giftStarAt=-Infinity;
+      }
+      change('guests',picks.length,!first && event?.action==='join');
+      change('sales',Math.min(totals.sales,purchaseLimit));
+      change('gifts',totals.gifts,!first && event?.action==='add' && event.field==='gifts');
+      if(first || (event?.action==='set' && event.field==='guests'))arrivals=[];
+      if(first || (event?.action==='set' && event.field==='sales')){
+        lightStart=-Infinity;
+        walks.setSales(state.sales,performance.now()+walkOffset);
+      }
+      refreshControls();dirty=true;schedule();
+      if(first)prepared.restore();
+    });
+  }
+  prepared.restore();
   if(window.requestIdleCallback && !navigator.connection?.saveData) requestIdleCallback(prepareLane);
   byId('play-ending').addEventListener('pointerenter',prepareLane,{once:true});
   byId('play-ending').addEventListener('focus',prepareLane,{once:true});
 }
-start().catch(()=>{byId('loading').textContent='마을을 열 수 없어요. 새로고침해 주세요.';});
+const loaded=start().catch(error=>{
+  byId('loading').hidden=false;
+  byId('loading').textContent='마을을 열 수 없어요. 새로고침해 주세요.';
+  console.error(error);
+});
+if(projection)window.villageWall=loaded;

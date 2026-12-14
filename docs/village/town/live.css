@@ -54,3 +54,6 @@ main:has(.watching-film) #prepare-ending{display:none}
 @media(max-width:1050px){.ending-player{flex-wrap:wrap}.film-preparation{flex-basis:100%;grid-column:1/-1}}
 
 #gift-focus{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(clamp(.7px,.12vw,2.2px));mask-image:radial-gradient(ellipse 13% 28% at var(--focus-x) var(--focus-y),transparent 59%,#000 100%)}
+
+.projection{overflow:hidden;background:#090e16}
+.projection main>:not(#stage),.projection #stage #collapse{display:none}

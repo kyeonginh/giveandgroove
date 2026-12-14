@@ -23,6 +23,50 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
+    },
+    "wall": {
+      "$room": {
+        "control": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'admin' && newData.exists()",
+          ".validate": "newData.hasChildren(['round','gate','closed']) && newData.child('closed').isBoolean() && newData.child('gate').isString() && newData.child('round').isString()"
+        },
+        "rounds": {
+          "$round": {
+            "events": {
+              ".read": "auth != null && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'staff' || root.child('roles').child(auth.uid).val() === 'display')",
+              "$id": {
+                ".read": "auth != null && ((!root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_first') || (root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_'+root.child('wall').child($room).child('control').child('gate').val()))",
+                ".write": "auth != null && !data.exists() && newData.exists() && ((root.child('wall').child($room).child('control').child('round').val() === $round || (!root.child('wall').child($room).child('control').exists() && $round === 'first')) && root.child('wall').child($room).child('control').child('closed').val() !== true) && newData.child('owner').val() === auth.uid",
+                ".validate": "newData.hasChildren(['owner','at','action','field','value']) && newData.child('at').val() === now && (newData.child('field').val() === 'guests' || newData.child('field').val() === 'gifts' || newData.child('field').val() === 'sales') && ((newData.child('action').val() === 'join' && newData.child('field').val() === 'guests' && ((!root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_first') || (root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_'+root.child('wall').child($room).child('control').child('gate').val())) && newData.child('value').val() === 1 && newData.hasChild('pick')) || ((root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'staff') && newData.child('field').val() !== 'guests' && ((newData.child('action').val() === 'add' && newData.child('value').val() === 1) || (newData.child('action').val() === 'undo' && newData.child('value').val() === -1 && newData.hasChild('target') && $id === 'undo_'+newData.child('target').val() && data.parent().child(newData.child('target').val()).child('owner').val() === auth.uid && data.parent().child(newData.child('target').val()).child('field').val() === newData.child('field').val() && data.parent().child(newData.child('target').val()).child('action').val() === 'add' && data.parent().child(newData.child('target').val()).child('value').val() === 1))) || (auth != null && root.child('roles').child(auth.uid).val() === 'admin' && ((newData.child('action').val() === 'set' && newData.child('value').val() >= 0) || (newData.child('action').val() === 'add' && (newData.child('value').val() === -1 || newData.child('value').val() === 1)))))",
+                "value": {
+                  ".validate": "newData.isNumber() && newData.val()%1 === 0 && newData.val() <= 999999"
+                },
+                "pick": {
+                  ".validate": "newData.isNumber() && newData.val()%1 === 0 && newData.val() >= 0 && newData.val() < 96 && newData.parent().child('action').val() === 'join'"
+                },
+                "target": {
+                  ".validate": "newData.isString() && newData.parent().child('action').val() === 'undo'"
+                },
+                "$other": {
+                  ".validate": "$other === 'at' || $other === 'action' || $other === 'owner' || $other === 'field'"
+                }
+              }
+            }
+          }
+        },
+        "display": {
+          ".read": "auth != null && root.child('roles').child(auth.uid).val() === 'admin'",
+          ".write": "auth != null && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'display')",
+          ".validate": "newData.hasChildren(['id','at','round']) && newData.child('at').val() === now && newData.child('preview').isString() && newData.child('preview').val().length < 200000 && newData.child('preview').val().beginsWith('data:image/jpeg;base64,')"
+        },
+        "command": {
+          ".read": "auth != null && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'display')",
+          ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'admin'",
+          ".validate": "newData.hasChildren(['at','action','device','round','id']) && newData.child('at').val() === now"
+        },
+        ".validate": "$room === 'rehearsal' || $room === 'live'"
+      }
     }
   }
 }

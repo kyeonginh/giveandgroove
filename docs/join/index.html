@@ -1,3 +1,26 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>이름 등록 · Interaction Tree</title><link rel="stylesheet" href="../site.css"></head>
-<body data-page="join" class=""><main><header>Interaction Tree</header><h1>이름 등록</h1><p>입력한 이름이나 별명이 행사장 화면에 표시돼요.</p><form id="action"><label>이름 또는 별명<input id="name" maxlength="24" required></label><button disabled>화면에 이름 띄우기</button></form><a href="../donate/">기부 참여하기</a><p id="status" role="status"></p></main><script src="../config.js"></script><script type="module" src="../app.js"></script></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>마을 입장 · Give &amp; Groove</title>
+<link rel="icon" href="village/town/layers/brass-topper.webp">
+<link rel="stylesheet" href="event.css">
+<script src="config.js"></script><script type="module" src="app.js"></script>
+</head>
+<body data-page="join">
+<main>
+<header><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"><span id="mode"></span><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button></header>
+<p id="status" role="status"></p>
+
+<section id="content" hidden>
+<div class="invite">
+<h1 lang="en">Welcome to the village</h1>
+<div class="snowglobe"><canvas width="192" height="192" id="venue"></canvas></div>
+<h2 id="result"></h2>
+<p id="instruction">마을 화면 앞에서 입장하기를 눌러 주세요.<br><small lang="en">Tap Enter in front of the village screen.</small></p>
+<button id="enter" class="primary" disabled>입장하기 <span lang="en">Enter</span></button>
+</div>
+</section>
+</main>
+</body></html>
