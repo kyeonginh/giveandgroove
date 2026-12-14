@@ -5,6 +5,7 @@ import {getDatabase, goOffline, goOnline, ref, push, set, onValue, serverTimesta
 import {operatorLogin, teamManagement} from './accounts.js';
 import QRCode from 'qrcode';
 import {acceptEventLink} from '../docs/event-link.js';
+import {entryHttp} from './entry-http.js';
 import {setupEntry} from './entry.js';
 import {fields, units, summarize} from './round.js';
 
@@ -20,6 +21,7 @@ const config = local ? {
 let auth, db;
 const path = suffix => ref(db,'wall/live/'+suffix);
 const status = text => {
+  delete el('status').dataset.delayed;
   el('status').textContent = text;
   if(guest && el('retry'))el('retry').hidden=!text;
 };
@@ -63,28 +65,92 @@ async function operation(task) {
   finally { busy=false; render(); }
 }
 
-function subscribe(user,role) {
-  if(!guest)el('content').hidden=false;
-  if(guest) render=setupEntry({
+function subscribeGuest(user){
+  let fallback,waiting,submitting=false;
+  const connection=el('connection');
+  const show=()=>{
+    if(connected && summary){
+      clearTimeout(waiting);
+      waiting=null;
+      connection.textContent='';
+    }else if(!fallback && !waiting){
+      waiting=setTimeout(switchTransport,4000);
+      connection.textContent='입장 확인 중…';
+    }
+    render();
+  };
+  render=setupEntry({
     uid:user.uid, state:()=>({control,summary}), canWrite, status, fail, persist:true,
     async submit(pick){
+      const event={field:'guests',action:'join',value:1,pick,at:serverTimestamp(),owner:user.uid};
+      if(fallback)return fallback(control,event);
       const target=path(eventPath()+user.uid+'_'+control.gate);
+      submitting=true;
       try{
-        await set(target,{field:'guests',action:'join',value:1,pick,at:serverTimestamp(),owner:user.uid});
+        await set(target,event);
         return true;
       }catch(error){
         if(await once(target).catch(()=>null))return false;
         throw error;
-      }
+      }finally{submitting=false;}
     }
   });
-  else if(page==='admin') setupAdmin(user,role);
+  const stopConnection=onValue(ref(db,'.info/connected'),s=>{
+    connected=s.val();
+    show();
+  });
+  const stopControl=onValue(path('control'),s=>{
+    const next=s.val() || initial;
+    const changed=control?.round!==next.round || control?.gate!==next.gate;
+    control=next;
+    if(!changed){show();return;}
+    unsubscribe?.();
+    summary=null;
+    show();
+    unsubscribe=onValue(path(eventPath()+user.uid+'_'+control.gate),snapshot=>{
+      summary={entry:snapshot.val()};
+      show();
+    },error=>fail(error,'입장 기록 조회'));
+  },error=>fail(error,'행사 상태 조회'));
+  function switchTransport(){
+    // Never abandon or duplicate a write already queued in the realtime SDK.
+    if(submitting){waiting=setTimeout(switchTransport,4000);return;}
+    stopConnection();
+    stopControl();
+    unsubscribe?.();
+    goOffline(db);
+    connected=false;
+    connection.textContent='다시 연결 중…';
+    render();
+    fallback=entryHttp({
+      user,local,initial,
+      base:local?'http://'+location.hostname+':9000/':config.databaseURL,
+      receive(next,entry){
+        if(!connected)status('');
+        control=next;
+        summary={entry};
+        connected=true;
+        show();
+      },
+      unavailable(error){
+        connected=false;
+        connection.textContent='';
+        fail(error,'입장 확인');
+        render();
+      }
+    });
+  }
+}
+
+function subscribe(user,role) {
+  el('content').hidden=false;
+  if(page==='admin') setupAdmin(user,role);
   else if(page==='screen') setupScreen();
   else setupStaff(user);
   onValue(ref(db,'.info/serverTimeOffset'),s=>{clockOffset=s.val()||0;});
   onValue(ref(db,'.info/connected'),s=>{
     connected=s.val();
-    el('connection').textContent=connected ? (guest?'':'● 연결됨') : '재연결 중…';
+    el('connection').textContent=connected ? '● 연결됨' : '재연결 중…';
     render();
   });
   onValue(path('control'),s=>{
@@ -95,11 +161,10 @@ function subscribe(user,role) {
     unsubscribe?.();
     summary=null;
     render();
-    const source=guest?eventPath()+user.uid+'_'+control.gate:eventPath();
-    unsubscribe=onValue(path(source),snapshot=>{
-      summary=guest ? {entry:snapshot.val()} : summarize(snapshot.val());
+    unsubscribe=onValue(path(eventPath()),snapshot=>{
+      summary=summarize(snapshot.val());
       render();
-    },error=>fail(error,guest?'입장 기록 조회':'집계 조회'));
+    },error=>fail(error,'집계 조회'));
   },error=>fail(error,'행사 상태 조회'));
 }
 
@@ -121,7 +186,7 @@ async function start(){
   await auth.authStateReady();
   if(guest){
     if(!auth.currentUser)await signInAnonymously(auth);
-    subscribe(auth.currentUser);
+    subscribeGuest(auth.currentUser);
     return;
   }
   operatorLogin({auth,db,page,link,subscribe,fail,status});

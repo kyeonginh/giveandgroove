@@ -221,6 +221,32 @@ def check_preview(browser, base):
     print("Six routes and isolated preview phone, projection, counters, ending and reset passed")
 
 
+def check_entry_fallback(browser, base):
+    # Simulate a venue Wi-Fi network that allows HTTP but stalls persistent connections.
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page.route_web_socket("**/*", lambda socket: None)
+    page.route("**/.lp**", lambda route: route.abort())
+    page.route("**/app.js?*", lambda route: route.abort(), times=1)
+    page.goto(base + "enter/")
+    expect(page.locator("#retry")).to_be_visible()
+    page.locator("#retry").click()
+    expect(page.locator("#enter")).to_be_enabled(timeout=12000)
+    expect(page.locator("#retry")).to_be_hidden()
+    page.locator("#enter").click()
+    page.locator("#spin").click()
+    expect(page.locator("#lift[role=button]")).to_be_visible()
+    page.locator("#lift").press("Enter")
+    expect(page.locator("#content")).to_have_attribute("data-phase", "done")
+    result = page.locator("#result").inner_text()
+    page.reload()
+    expect(page.locator("#content")).to_have_attribute("data-phase", "done")
+    expect(page.locator("#result")).to_have_text(result)
+    expect(page.locator("#connection")).to_be_empty(timeout=12000)
+    expect(page.locator("#spin")).to_be_disabled()
+    page.context.close()
+    print("Guest script retry, HTTP fallback, submission and receipt restoration passed")
+
+
 def check_pages(browser, base, password):
     errors = []
 
@@ -440,6 +466,7 @@ if __name__ == "__main__":
         check_expired_links(browser, f"http://127.0.0.1:{server.server_port}/")
         check_preview(browser, f"http://127.0.0.1:{server.server_port}/")
         check_team(browser, f"http://127.0.0.1:{server.server_port}/", password)
+        check_entry_fallback(browser, f"http://127.0.0.1:{server.server_port}/")
         check_pages(browser, f"http://127.0.0.1:{server.server_port}/", password)
         browser.close()
         server.shutdown()

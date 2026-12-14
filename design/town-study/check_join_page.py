@@ -16,7 +16,7 @@ def diagnostic(message):
 
 site = os.environ.get("EVENT_SITE_URL", "https://giveandgroove.pages.dev").rstrip("/")
 with sync_playwright() as runner:
-    browser = runner.chromium.launch(executable_path=shutil.which("google-chrome"))
+    browser = runner.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.on("console", diagnostic)
     page.goto(site + "/enter/", wait_until="domcontentloaded")
@@ -38,7 +38,7 @@ with sync_playwright() as runner:
     if page.locator("#status").text_content() or not (closed or page.locator("#enter").is_enabled()):
         raise RuntimeError("Guest page did not open cleanly")
     if not closed:
-        page.get_by_role("button", name="Enter", exact=True).click()
+        page.get_by_role("button", name="Power", exact=True).click()
         page.wait_for_selector('#content[data-phase="start"] #spin:enabled')
         assert not page.locator("#venue").evaluate(has_art)
         assert not page.locator("#result").text_content()
