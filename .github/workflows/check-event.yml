@@ -22,3 +22,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/event"
           "$RUNNER_TEMP/event/bin/pip" install playwright==1.56.0
           npx --yes firebase-tools@15.38.1 emulators:exec --only auth,database --project demo-interaction-tree "$RUNNER_TEMP/event/bin/python design/town-study/check_event.py"
+      - name: Check the public entry points on GitHub Pages
+        run: |
+          for route in admin screen join staff/payment staff/donation; do
+            curl --fail --silent --show-error --location --retry 3 "https://kyeonginh.com/interaction_tree/$route/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/page.html"
+            cmp "$RUNNER_TEMP/page.html" "docs/$route/index.html"
+          done

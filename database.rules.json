@@ -12,7 +12,7 @@
           ".validate": "newData.isString()"
         },
         "name": {
-          ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/.*\\S.*/)"
+          ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/.*[^ ].*/)"
         },
         "$other": {
           ".validate": false
