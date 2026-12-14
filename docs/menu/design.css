@@ -12,11 +12,11 @@
 .home main {display:grid;place-items:center;padding:16px 0;min-height:100svh}
 .console {
   display:grid;grid-template-columns:repeat(3,1fr);padding:0;
-  gap:min(7svh,64px) min(7vw,84px);
-  --size:min(18vw,24svh,144px);
+  gap:min(10svh,70px) min(9vw,84px);
+  --size:min(16vw,17svh,110px);
 }
 .console a {
-  display:grid;justify-items:center;background:none;border:0;padding:0;border-radius:24px;
+  display:grid;justify-items:center;width:min(24vw,154px);background:none;border:0;padding:0;border-radius:24px;
   -webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation;
 }
 .toy {display:block;width:100%;aspect-ratio:1;background:url(keys.svg) 0 0/300% 200% no-repeat}
@@ -29,16 +29,44 @@
 .gift {background-position:0 100%}
 .wallet {background-position:50% 100%}
 .glasses {background-position:100% 100%}
-.console strong {font-size:1rem;font-weight:500;letter-spacing:0;line-height:1.4;margin-top:5px}
-@media (hover:hover){.console a:hover .toy {filter:brightness(1.13);transform:translateY(-5px)}}
+.console strong {
+  position:relative;background:#fff1d6;color:#103b32;padding:6px 16px;border-radius:22px;
+  font-size:1rem;font-weight:600;line-height:18px;letter-spacing:-.015em;margin-bottom:10px;
+  transform-origin:50% 125%;
+}
+.console strong::after {
+  content:"";position:absolute;left:calc(50% - 5px);bottom:-8px;width:16px;height:10px;
+  background:inherit;clip-path:path("M0 0H16Q12 1 7 7Q4 11 4 7Q5 2 0 0Z");
+}
+.console a:nth-child(even) strong::after {transform:scaleX(-1);left:calc(50% - 11px)}
+@keyframes bubble-pop {
+  0% {opacity:0;transform:scale(.6) translateY(5px)}
+  70% {opacity:1;transform:scale(1.07)}
+  100% {opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .console a:nth-child(2) {--step:1}
+  .console a:nth-child(3) {--step:2}
+  .console a:nth-child(4) {--step:3}
+  .console a:nth-child(5) {--step:4}
+  .console a:nth-child(6) {--step:5}
+  .console strong {animation:bubble-pop .32s ease-out calc(85ms * var(--step,0)) backwards}
+}
+@media (hover:hover){.console a:hover .toy {filter:brightness(1.13);transform:translateY(-3px)}}
 .console a:active .toy {transform:translateY(4px) scale(.94);transition-duration:60ms}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffda81;outline-offset:4px}
-@media(max-width:700px) and (orientation:portrait) {
-  .console {grid-template-columns:repeat(2,1fr);--size:min(30vw,19svh,128px);gap:4.8svh 12vw}
+@media(max-width:719px) and (orientation:portrait) {
+  .console {grid-template-columns:repeat(2,1fr);--size:min(24vw,14svh,94px);gap:clamp(22px,5.6svh,58px) min(10vw,50px)}
+  .console a {width:min(35vw,135px)}
   .console strong {font-size:.875rem}
 }
+@media(max-height:620px) {
+  .console {--size:min(12svh,74px);row-gap:24px}
+  .console strong {padding:4px 13px}
+}
 @media(max-height:450px) and (orientation:landscape){
-  .console {--size:25svh;row-gap:4svh}
+  .console {--size:14svh;row-gap:12px}
+  .console strong {font-size:.875rem}
 }
 @media(prefers-reduced-motion:reduce){.console .toy{transition:none}}
 /* Shared operating screens */
