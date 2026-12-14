@@ -1,7 +1,7 @@
 .studio main {max-width:1150px;padding-bottom:18px}
 .studio header {min-height:68px;margin-bottom:16px;gap:18px}
 .studio header img {width:104px}
-.studio h1 {font-size:20px;margin:0}
+.studio h1 {font-size:1rem;font-weight:500;letter-spacing:0;margin:0}
 .studio .back {margin-left:auto}
 .desk {
   display:grid;grid-template-columns:28% minmax(0,1fr);grid-template-rows:auto auto;
