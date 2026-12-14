@@ -2,17 +2,17 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>겨울 마을 · 장소와 배색</title>
+<title>겨울 마을 배색</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e9e6df;color:#282c2a;font:16px system-ui,sans-serif}main{width:min(100%,880px);margin:auto;padding:24px}h1{font-size:clamp(22px,5vw,32px);margin:0 0 18px}canvas{width:100%;height:min(55vh,460px);display:block;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}select,button{font:inherit;padding:8px 12px;border:1px solid #96968b;background:#f7f5ee;color:inherit;border-radius:5px}p{font-size:14px}output{display:block;min-height:1.4em}
 fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0;margin:14px 0}legend{padding:0;margin-bottom:6px}fieldset button::before{content:"";display:inline-block;background:var(--chip);width:12px;height:12px;border-radius:50%;margin-right:6px}fieldset button[aria-pressed=true]{outline:2px solid #403a37}a{color:inherit}
 </style>
-<main><h1>겨울 마을 · 장소와 배색</h1>
+<main><h1>겨울 마을 배색</h1>
 <label>장소 <select id="venue"></select></label>
 <fieldset id="finishes"><legend>배색</legend></fieldset>
 <canvas aria-label="드래그로 둘러보는 장소 모형"></canvas>
 <section><button id="left">시점 −45°</button><button id="right">시점 +45°</button><button id="turn">건물 90° 회전</button><a id="town" href="../town/">마을 전경에서 보기</a></section>
-<p>좌우로 드래그해 둘러보세요. 바닥의 띠는 길이에요. <a href="venues-32.png">건물 32종 한눈에 보기</a></p><output aria-live="polite"></output></main>
+<p>좌우로 드래그해 둘러보세요. 바닥의 띠는 길이에요. <a href="../../catalog/">마을 도감 보기</a></p><output aria-live="polite"></output></main>
 <script id="offline-data" type="application/json">null</script>
 <script type="module">
 const offline=JSON.parse(document.querySelector('#offline-data').textContent);
@@ -82,7 +82,10 @@ async function start(){
   async function load(){
     const seq=++request;
     const venue=config.venues.find(v=>v.id===select.value);
-    const data=offline ? Uint8Array.from(atob(offline.models[venue.id]),c=>c.charCodeAt(0)).buffer : await (await fetch(base+venue.model)).arrayBuffer();
+    const garden=venue.id.includes('-garden-');
+    finishes.hidden=garden || !schemes.length;
+    if(garden)scheme=schemes[0];
+    const data=offline ? Uint8Array.from(atob(offline.models[venue.id]),c=>c.charCodeAt(0)).buffer : await (await fetch(base+venue.model+"?v=2")).arrayBuffer();
     if(seq!==request)return;
     const n=new DataView(data).getUint32(12,true);
     const model=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,n)));
@@ -117,8 +120,8 @@ async function start(){
     button.onclick = () => { scheme = item; applyColor(); };
     finishes.append(button);
   }
-  function update(){draw();status.textContent='건물 방향 '+quarter*90+'° · 시점 '+((Math.round(view*180/Math.PI)%360+360)%360)+'°';}
-  for(const v of config.venues)select.add(new Option(v.name+' '+v.form+' · '+v.label,v.id));
+  function update(){draw();status.textContent='건물 방향 '+quarter*90+'°  시점 '+((Math.round(view*180/Math.PI)%360+360)%360)+'°';}
+  for(const v of config.venues)select.add(new Option(v.name+' '+v.form+'  '+v.label,v.id));
   select.value=config.venues.some(v=>v.id===params.get('venue')) ? params.get('venue') : 'bakery-1';select.onchange=()=>load().catch(report);
   document.querySelector('#left').onclick=()=>{view-=Math.PI/4;update();};
   document.querySelector('#right').onclick=()=>{view+=Math.PI/4;update();};

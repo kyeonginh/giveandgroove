@@ -9,7 +9,7 @@ import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
 import {snowCoverMask} from './snow-cover.js';
 import {endingRoute} from './ending-route.js?v=4';
 import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
-import {streetLights, buildingLights} from './festival.js?v=3';
+import {streetLights, buildingLights, glimmer} from './festival.js?v=4';
 import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
@@ -30,7 +30,7 @@ const encoder=projection && new URLSearchParams(location.search).has('encoder');
 let actual,wallKey,wallScene,layoutRevision=0;
 let qrJoins=[],highlightUntil=-Infinity;
 const reelStrip=new Image();
-if(projection && !encoder)reelStrip.src='../../join/venues.webp';
+if(projection && !encoder)reelStrip.src='../../join/venues.webp?v=3';
 if(projection){
   document.body.classList.add('projection');
   stage.classList.add('expanded');
@@ -75,7 +75,7 @@ function prepareResidents(){
 function prepareLane(){
   if(!town)return;
   const revision=layoutRevision;
-  laneRequest??=import('./lane/street.js?v=19').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
+  laneRequest??=import('./lane/street.js?v=20').then(m=>m.createLane(town,route,planters,bed,maskAtDepth??=snowCoverMask(),plan.segments,images['roadside-snow'])).then(view=>{
     if(revision!==layoutRevision){view.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();return;}
     lane=view;prepareResidents();stage.insertBefore(view.canvas,byId('weather'));dirty=true;schedule();
     return view;
@@ -575,12 +575,48 @@ function drawDrift(t, amount) {
   }
   weather.fill();
 }
+// Reuse the transparent weather layer so a quiet village stays cached between
+// glints. Sleep through the pauses, even when there are no purchases or snow.
+let glint, glintTimer, nextGlint=0;
+function idleLights(t,quiet) {
+  if(!quiet){
+    clearTimeout(glintTimer);
+    glintTimer=glint=null;
+    nextGlint=0;
+    return;
+  }
+  if(glint && (t-glint.start>=1600 || glint.layout!==layoutRevision || glint.index>=state.guests)){
+    glint=null;
+  }
+  if(!glint && !glintTimer){
+    if(!nextGlint) nextGlint=t+1200;
+    if(t<nextGlint){
+      glintTimer=setTimeout(()=>{glintTimer=null;schedule();},nextGlint-t+16);
+    }else{
+      const occupied=town.buildings.slice(0,state.guests);
+      const eaves=occupied.filter(b=>b.eave?.pts.length);
+      const shop=eaves[Math.floor(Math.random()*eaves.length)];
+      const points=shop?.eave.pts ?? [town.lamps[Math.floor(Math.random()*town.lamps.length)].bulb];
+      glint={points,start:t,index:occupied.indexOf(shop),layout:layoutRevision};
+      nextGlint=t+3000+Math.random()*1900;
+    }
+  }
+  return glint;
+}
 let lastDriftFrame = -Infinity;
 function snowfall(t) {
   const storm=film ? 0 : stormAt(t);
   const drift = motion.matches || film ? 0 : clamp(state.gifts/150);
-  if(drift && !storm && giftFocus.hidden && t-lastDriftFrame<40) return true;
-  if(storm || drift || lastWeather) weather.clearRect(0,0,W,H);
+  const sparkle=idleLights(t,!film && !motion.matches && !storm && t>=highlightUntil);
+  if((drift || sparkle) && !storm && giftFocus.hidden && t-lastDriftFrame<40) return true;
+  if(storm || drift || sparkle || lastWeather) weather.clearRect(0,0,W,H);
+  if(sparkle){
+    weather.save();
+    frameCamera(weather,endingShot(0,town,false,route),W,H);
+    glimmer(weather,sparkle.points,t-sparkle.start);
+    weather.restore();
+    lastDriftFrame=t;
+  }
   if(drift) {
     drawDrift(film ? filmTime(t) : t,drift);
     lastDriftFrame=t;
@@ -604,7 +640,7 @@ function snowfall(t) {
   }else if(lastWeather){
     giftFocus.hidden=true;
   }
-  lastWeather=Boolean(storm || drift);
+  lastWeather=Boolean(storm || drift || sparkle);
   return lastWeather;
 }
 function schedule(){if(!encoder && town && !frame && !prepared.busy)frame=requestAnimationFrame(tick);}

@@ -25,7 +25,8 @@ PALETTE = dict(ground='AF7766', wall=base['wall'], roof=base['roof'], trim='F1C5
                book_cover='843D39', book_paper='E5CAA0', book_fold='714C36', bookmark='B7423A',
                velvet='BB3958', enamel='38897E', mulberry='895078', honey='E3A64C', snowball='ECE3D2', felt='302B2C', scarf='C73239', carrot='E5883E', wood_seat='A97855', gift_band='E9C788', parcel_red='C44448', parcel_pine='487362',
                tray='544039', batter='EAB164', sear='94522F', skewer='D8AB75',
-               broth='93613A', sauce='CB492D', tteok='FFE0A0')
+               pine='164C3B', spruce='307357', cranberry='C91F34', gilt='F1A731',
+               cream='FFF0CF', snowcap='F8F4ED', cedar='7A4432', broth='93613A', sauce='CB492D', tteok='FFE0A0')
 vertices, faces, slots = [], [], []
 materials = {}
 
@@ -89,14 +90,204 @@ def gable(x,y,w,d,z,rise):
     profile([(x,z),(x+w,z),(x+w/2,z+rise)],y,d)
 
 
-def building(x,y,w,d,h):
-    box(x,y,w,d,0,h)
-    box(x+w*.10,y+d,w*.16,1.0,0,h*.7,'ink')
-    box(x+w*.40,y+d,w*.49,1.1,h*.22,h*.48,'glass')
-    # Narrow windows on both flanks and a rear service window remain on their walls when rotated.
-    for side in [x-0.8,x+w]:
-        box(side,y+d*.30,.8,d*.25,h*.34,h*.35,'glass')
-    box(x+w*.15,y-.8,w*.24,.8,h*.38,h*.29,'glass')
+def bead(x, y, z, r, material='ivoryglass'):
+    # Tiny faceted baubles are repeated dozens of times along the street.
+    ring = [(x+r*math.cos(i*math.pi/3), y+r*math.sin(i*math.pi/3), z) for i in range(6)]
+    surface(ring + [(x,y,z+r),(x,y,z-r)],
+            [(i,(i+1)%6,k) for k in (6,7) for i in range(6)], material)
+
+
+def bow(x, y, z, size=1):
+    for sign in (-1, 1):
+        def ribbon(points, depth):
+            profile([(x+sign*a*size, z+b*size) for a,b in points], y, depth*size, 'cranberry')
+        ribbon([(0,0),(2,0),(5,-6),(2.5,-5),(1,-7)], 1.5)
+        ribbon([(0,0),(5,3.8),(7,3),(7,-2),(5,-3)], 2.6)
+    bead(x,y+2.4*size,z,2.2*size,'gilt')
+
+
+def wreath(x, y, z, r):
+    def at(i):
+        a = math.tau*i/12
+        return x+r*math.sin(a), y, z+r*math.cos(a)
+    for i in range(12):
+        rod(at(i),at(i+1),r*.33,'pine' if i%3 else 'spruce',6,r*.47)
+        if i%2:
+            a,b,c = at(i)
+            bead(a,b+r*.4,c,r*.22,'cranberry' if i%3 else 'gilt')
+    bow(x,y+r*.35,z+r,r*.82/7)
+
+
+def swag(x, y, z, width, loops=2, size=1):
+    """Drape pine branches between the corner hooks and wire in tiny lamps."""
+    count = loops*6
+    def at(i):
+        return x+width*i/count, y, z-size*4.6*math.sin(math.pi*(i%6)/6)
+    for i in range(count):
+        rod(at(i),at(i+1),1.95*size,'pine' if i%2 else 'spruce',6,3.1*size)
+    for i in range(count+1):
+        a,b,c = at(i)
+        if i%6 == 0:
+            if i and i<count:
+                bow(a,b+2*size,c,size)
+            else:
+                bead(a,b+2*size,c,2.4*size,'cranberry')
+        else:
+            bead(a,b+2*size,c-1.4*size,1.75*size,'gilt' if i%2==0 else 'ivoryglass')
+
+
+def window_wall(x,y,z,width,height,openings,normal=(0,1),material='wall'):
+    """Build the wall around each reveal. Local depth zero is the facade."""
+    nx,ny = normal
+    def panel(u,w,v,h,back=-2.5,front=0,finish=material):
+        if w<=0 or h<=0:
+            return
+        a,b = sorted((back*(nx or ny),front*(nx or ny)))
+        if nx:
+            box(x+a,y+u,b-a,w,z+v,h,finish)
+        else:
+            box(x+u,y+a,w,b-a,z+v,h,finish)
+
+    end = 0
+    for left,w,bottom,h in openings:
+        panel(end,left-end,0,height)
+        end = left+w
+        panel(left,w,0,bottom)
+        panel(left,w,bottom+h,height-bottom-h)
+        # The glass sits 1.55 units behind the wall, the woodwork 1.15.
+        panel(left,w,bottom,h,-2.5,-1.55,'glass')
+        bar = min(1.35,w*.09)
+        cross = bottom+h*.60
+        panel(left,w,cross,bar,-1.55,-1.15,'cedar')
+        lights = 3 if w>22 else 2
+        for i in range(1,lights):
+            u = left+w*i/lights-bar/2
+            panel(u,bar,bottom,cross-bottom,-1.55,-1.15,'cedar')
+            panel(u,bar,cross+bar,bottom+h-cross-bar,-1.55,-1.15,'cedar')
+
+        # Only the sill projects. Taper the snow into an uneven, shallow drift.
+        panel(left-1,w+2,bottom-1.7,1.7,-.25,2.4,'cedar')
+        snow = [(left-1,bottom),(left,bottom+1.1),(left+w*.24,bottom+1.6),
+                (left+w*.69,bottom+.95),(end-.7,bottom+1.25),(end+1,bottom)]
+        if nx:
+            along_x([(y+u,z+v) for u,v in snow],x+min(-nx,2.55*nx),3.55,'snowcap')
+        else:
+            profile([(x+u,z+v) for u,v in snow],y+min(-ny,2.55*ny),3.55,'snowcap')
+    panel(end,width-end,0,height)
+
+
+def stall_trim(kind, form):
+    # An inset wooden counter and a generous bow below the serving tray.
+    for x in (6.5,90.5):
+        for y in (9.5,82.5):
+            box(x,y,3,3.5,0,23,'cedar')
+    for y in (28,47,66):
+        box(92,y,1.4,1.4,0,23,'cedar')
+    box(7,85,86,1,3,2,'cedar')
+    swag(10,86,21,80)
+    if kind=='hotteok' and form==1:
+        for i in range(8):
+            a = i*math.pi/4
+            tip = (52+39*math.cos(a),31+25*math.sin(a),65)
+            rod(tip,(52,31,81),.9,'cream',5)
+            bead(*tip,2,'ivoryglass')
+        bead(52,31,82,3.3,'gilt')
+        return
+    gabled = (kind,form) in [('bungeoppang',2),('eomuk',1)]
+    if gabled:
+        y,z = 43,62
+        for x in (5,92):
+            along_x([(24,79),(43,62),(43,65),(24,82),(8,65),(8,62)],x,3,'cream')
+        box(5,22,90,4,78,2,'cream')
+    elif kind=='tteokbokki':
+        y,z = (41,62) if form==1 else (48,62)
+        if form==2:
+            wreath(50,y+1,68,5.4)
+    else:
+        y,z = 50,58
+        for x in range(10,90,15):
+            along_x([(8,71),(50,61),(50,61.8),(8,71.8)],x,5,'cream')
+    box(5,y-.6,90,1.6,z,2,'cream')
+    for x in range(10,95,10):
+        rod((x,y,z),(x,y,z-3),.56,'cedar',5)
+        bead(x,y,z-3,2.12,'ivoryglass' if x%20 else 'gilt')
+
+
+def holiday_trim(kind, form):
+    if kind=='bakery':
+        if form==1:
+            swag(9,76,42,65)
+            box(8,74,68,2,41.5,1.8,'cream')
+        else:
+            swag(9,77,41,82)
+            wreath(50,77,51,7)
+            box(64,18,15,16,75,2,'cream')
+    elif kind=='bookstore':
+        if form==1:
+            swag(18,82,63,62,1)
+            wreath(46,81,51,6.5)
+        else:
+            swag(9,65,67,39,1)
+            swag(48,81,47,36,1)
+            wreath(29,65,54,6)
+    elif kind=='record-shop':
+        if form==1:
+            for x in (29,43,57,71):
+                box(x,76,1.8,.4,8,21,'cedar')
+            for y in (21,34,47):
+                box(90,y,.4,1.8,8,21,'cedar')
+            swag(8,79,35,63)
+        else:
+            swag(9,78,32,82)
+        # Gold spindle and tiny status lamps beside the tonearm.
+        bead(39,49,45,1.7,'gilt')
+        for x in (66,73,80):
+            bead(x,63,41,1.65,'ivoryglass' if x!=73 else 'cranberry')
+    elif kind=='florist':
+        swag(10,80,29,80)
+        if form==1:
+            for x in (29,71):
+                wreath(x,80,36,5.2)
+        else:
+            bead(50,44,62,4,'gilt')
+            for x in (7,94):
+                rod((x,80,29),(50,44,61),1.1,'cream',5)
+    elif kind=='courtyard-house':
+        swag(37,42,31,51 if form==1 else 26,1)
+        for x in ([9] if form==1 else [9,66]):
+            swag(x,78,26,24,1,.7)
+        for x in (9,66):
+            swag(x,91,8,24,1,.68)
+    elif kind=='attic-house':
+        swag(10,80,36,80)
+        wreath(34 if form==1 else 48,81,49,7.4)
+        box(68,20,10,11,44,23,'cedar')
+        box(66,18,14,15,67,3,'cream')
+    elif kind=='row-house':
+        for i in range(3):
+            x, y, h = 6+i*29, 69+(6*i if form==2 else 0), 34+(8-i*4 if form==2 else 0)
+            swag(x+1,y,h,26,1,.77)
+            if form==1:
+                bow(x+14,y+1,h+5,.82)
+            else:
+                box(x,14+6*i,28,2,h+3,2,'cream')
+    elif kind=='terrace-house':
+        swag(16,79,43,68,2,.87)
+        if form==1:
+            wreath(72,71,49,7)
+        else:
+            bow(37,71,64)
+
+
+def building(x,y,w,d,h,display=False):
+    box(x+2.5,y+2.5,w-5,d-5,0,h)
+    window_wall(x,y+d,0,w,h,[] if display else [(.4*w,.49*w,.22*h,.48*h)])
+    window_wall(x,y,0,w,h,[(.15*w,.24*w,.38*h,.29*h)],(0,-1))
+    for side,sign in [(x,-1),(x+w,1)]:
+        window_wall(side,y+2.5,0,d-5,h,[(d*.30-2.5,d*.25,h*.34,h*.35)],(sign,0))
+    if not display:
+        box(x+w*.10,y+d,w*.16,.2,0,h*.7,'ink')
+        bead(x+w*.225,y+d+.25,.28*h,min(.95,.026*w),'gilt')
 
 
 def arch(x,y,w,d,height,rise,axis='x'):
@@ -215,7 +406,7 @@ def rooftop_book(form):
 
 
 def bakery(form):
-    building(9,10,82,63,41)
+    building(9,10,82,63,41,display=True)
     if form==1:
         arch(8,7,68,86,42,10,'y')
         box(12,74,63,2,6,32,'ink')
@@ -249,8 +440,11 @@ def shops(kind,form):
     elif kind=='record-shop':
         if form==1:
             outline=[(6,10),(92,10),(92,58),(73,78),(6,78)]
-            slab(outline,0,8,'wall');slab(outline,8,21,'glass');slab(outline,29,8,'roof')
-            box(12,78,15,1,0,25,'ink')
+            slab(outline,0,8,'wall');slab([(8,12),(90,12),(90,57),(72,76),(8,76)],8,21,'glass');slab(outline,29,8,'roof')
+            box(12,76,15,2.2,0,25,'ink')
+            box(6,76,6,2,8,21,'wall')
+            box(27,77,46,3,7,1.7,'snowcap')
+            box(91,11,3,47,7,1.7,'snowcap')
         else:
             building(8,10,84,66,31);box(6,8,88,70,31,5,'roof')
             for x in [12,49]:profile([(x,36),(x+31,36),(x+31,51)],10,16)
@@ -266,7 +460,7 @@ def shops(kind,form):
         else:
             rim=[(7,10,29),(94,10,29),(94,80,29),(7,80,29)]
             surface(rim+[(50,44,61)],[(0,1,2,3)]+[(i,(i+1)%4,4) for i in range(4)],'roof')
-        for x in (10,32,55,78):box(x,78,2,1.8,3,26,'trim')
+        for x in (10,32):box(x,78,2,.5,3,26,'trim')
         for x in (20,41,64):
             box(x,83,10,8,0,7,'stone')
             for dx,h in [(1,14),(5,18),(9,13)]:
@@ -283,11 +477,17 @@ def houses(kind,form):
         for x in [9,66]:box(x,88,24,4,0,7,'stone')
     elif kind=='attic-house':
         building(10,13,80,64,36)
-        if form==1:gable(7,10,86,70,36,29)
-        else:profile([(7,36),(19,56),(50,68),(81,56),(93,36)],10,70)
-        for x in ([55] if form==1 else [24,56]):
-            box(x,44,15,33,37,15)
-            gable(x-1,43,17,35,52,7);box(x+3,77,9,1,40,9,'glass')
+        ridge = [(50,65)] if form==1 else [(19,56),(50,68),(81,56)]
+        profile([(7,36),*ridge,(93,36)],10,67.5)
+        # Give the upper windows the same reveal as the storefronts.
+        height = 14 if form==1 else 20
+        left = 7+height*43/29 if form==1 else 19
+        right,top = 100-left,36+height
+        profile([(7,36),(left,36),(left,top)],77.5,2.5)
+        profile([(left,top),ridge[len(ridge)//2],(right,top)],77.5,2.5)
+        profile([(right,36),(right,top),(93,36)],77.5,2.5)
+        openings = [(56-left,11,4,9)] if form==1 else [(7,11,4,10),(39,11,4,10)]
+        window_wall(left,80,36,right-left,height,openings,material='roof')
     elif kind=='row-house':
         for i in range(3):
             x=6+i*29; y=14+(i*6 if form==2 else 0)
@@ -298,8 +498,8 @@ def houses(kind,form):
     else:
         building(10,13,78,64,33);box(8,11,82,68,33,3,'roof')
         width=77 if form==1 else 54
-        box(10,13,width,56,36,24)
-        for x in (16,42):box(x,69,16,1,41,13,'glass')
+        box(10,13,width,53.5,36,24)
+        window_wall(10,69,36,width,24,[(6,16,5,13),(32,16,5,13)])
         if form==1:box(8,11,81,60,60,4,'roof')
         else:gable(8,11,58,60,60,13)
         for x in (16,34,52,70,84):rod((x,78,36),(x,78,43),.8)
@@ -503,6 +703,9 @@ def export(venue):
         rooftop_book(int(form))
     if venue['category'] == '노점':
         counter_display(kind)
+        stall_trim(kind,int(form))
+    else:
+        holiday_trim(kind,int(form))
     if venue['category'] == '겨울 정원':
         extra, polygons, roles = garden_ornament(venue['id'])
         offset = len(vertices)

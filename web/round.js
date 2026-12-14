@@ -1,3 +1,5 @@
+import {drawPool} from '../docs/village/town/draw-pool.js';
+
 // Replay immutable, server-timestamped events. Reconnecting clients use the same order.
 export const fields = {guests:'입장', sales:'결제', gifts:'기부'};
 export const units = {guests:'명', sales:'건', gifts:'회'};
@@ -18,7 +20,7 @@ export function summarize(records) {
     while (picks.length < visible) {
       // Manual additions use a stable tile on every display.
       joins.push(action==='join');
-      picks.push(event.pick ?? (picks.length * 37 + 19) % 96);
+      picks.push(event.pick ?? drawPool[(picks.length * 37 + 19) % drawPool.length]);
     }
     joins.length = picks.length = visible;
   }

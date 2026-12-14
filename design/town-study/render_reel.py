@@ -1,9 +1,11 @@
 """Bake sharp phone previews of the same 96 venue/colorway pairs as the wall.
 Run blender -b -t 4 -P design/town-study/render_reel.py from the repository root.
+Pass venue IDs after -- to refresh just those tiles and rebuild the strip.
 """
 import json
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 import bmesh
@@ -105,12 +107,15 @@ def paint(model, tile):
             shader.inputs['Emission Strength'].default_value = 1.2
 
 
+selected = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
 with TemporaryDirectory() as temp:
     out = docs / 'join/tiles'
     out.mkdir(exist_ok=True)
     last = None
     files = []
     for index,tile in enumerate(venues):
+        if selected and tile['venue'] not in selected and (out / f'{index}.webp').is_file():
+            continue
         print('Reel tile', index, flush=True)
         if tile['venue'] != last:
             if last:
@@ -126,10 +131,11 @@ with TemporaryDirectory() as temp:
         paint(model,tile)
         scene.render.filepath = str(Path(temp) / f'{index}.png')
         bpy.ops.render.render(write_still=True)
-        # Keep the rolling strip light. Fetch the 640px tile only for the final stop.
         subprocess.run(['magick',scene.render.filepath,'-quality','91',str(out / f'{index}.webp')],check=True)
+    # Always derive the lightweight fallback strip from the same sharp tiles.
+    for index in range(len(venues)):
         thumb = str(Path(temp) / f'{index}-small.png')
-        subprocess.run(['magick',scene.render.filepath,'-resize','192x192',thumb],check=True)
+        subprocess.run(['magick',str(out / f'{index}.webp'),'-resize','192x192',thumb],check=True)
         files.append(thumb)
     subprocess.run(['montage',*files,'-background','none','-tile','8x12','-geometry','+0+0',
                     '-quality','90',str(docs / 'join/venues.webp')],check=True)

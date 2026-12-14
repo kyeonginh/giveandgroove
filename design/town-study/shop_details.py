@@ -17,7 +17,8 @@ from venue_fit import frontage_bounds
 
 ROOT = Path(__file__).resolve().parents[2] / 'docs/village'
 LAYERS = ROOT / 'town/layers'
-DISPLAY_ROLES = {'book_cover', 'book_paper', 'book_fold', 'bookmark', 'tray', 'batter',
+HOLIDAY_ROLES = {'pine', 'spruce', 'snowcap', 'cranberry', 'gilt', 'cream', 'cedar', 'ivoryglass', 'goldglass'}
+DISPLAY_ROLES = HOLIDAY_ROLES | {'book_cover', 'book_paper', 'book_fold', 'bookmark', 'tray', 'batter',
                  'sear', 'skewer', 'broth', 'sauce', 'tteok'}
 STALLS = ('bungeoppang', 'eomuk', 'tteokbokki', 'hotteok')
 
@@ -39,7 +40,9 @@ def project_masks(venue, mesh, front, basis, tile):
     faces = [list(poly.vertices) for poly in mesh.polygons]
     roles = [mesh.materials[p.material_index].name.split('.')[0] for p in mesh.polygons]
     verts = np.array([v.co[:] for v in mesh.vertices])
-    used = [n for face, role in zip(faces, roles) if role != 'ground' for n in face]
+    # Keep the original atlas alignment even when a garland projects past the eaves.
+    used = [n for face, role in zip(faces, roles)
+            if role != 'ground' and role not in HOLIDAY_ROLES for n in face]
     low, high = frontage_bounds(venue, verts[used])
     span = high - low
     sx, sy = .96/span[0], .87/span[1]
@@ -69,7 +72,7 @@ def project_masks(venue, mesh, front, basis, tile):
             role = roles[face]
             if role in pigments:
                 diffuse = .58 + .42*max(normal.dot(lamp), 0)
-                display[row, col, :3] = pigments[role] * diffuse
+                display[row, col, :3] = pigments[role] * (1 if role.endswith('glass') else diffuse)
                 display[row, col, 3] = 255
             detail = detail_at(venue, role, pt, normal)
             disc = venue.startswith('record-shop') and detail
@@ -97,11 +100,19 @@ def bake():
     display = Image.new('RGBA', dry.size)
     meshes, stamps = {}, {}
     tile, columns = scene['tile'], scene['columns']
-    for i, building in enumerate(scene['buildings']):
-        if 'frontage' not in building:
+    # The seaside layout reuses sprites in a different order. Its plot index
+    # is not an atlas coordinate. Keep unused tiles in their original order too.
+    atlas = json.loads(Path(__file__).with_name('layout.json').read_text())['admissions']['mixed']
+    offsets = json.loads((ROOT/'assets/venues/manifest.json').read_text())['modelPlacement']['roadOffsetByQuarterTurn']
+    # Slots moved to preserve the tree sightline may face a different road.
+    directions = {b.get('src', i): tuple(b['frontage'][2:])
+                  for i, b in enumerate(scene['buildings']) if b.get('frontage')}
+    for i, building in enumerate(atlas):
+        if building['category'] == '겨울 정원':
             continue
         venue = building['venue']
-        key = venue, tuple(building['frontage'][2:])
+        dx, row = offsets[building['quarterTurn']]
+        key = venue, directions.get(i, (dx, -row))
         if venue not in meshes:
             bpy.ops.import_scene.gltf(filepath=str(ROOT/'assets/venues/models'/f'{venue}.glb'))
             meshes[venue] = next(o.data for o in bpy.context.selected_objects if o.type=='MESH')

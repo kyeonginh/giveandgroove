@@ -78,3 +78,17 @@ export function buildingLights(ctx, glow, building, params, sales, drop) {
   building.eave.pts.forEach(([x, y], i) => bulb(ctx, x, y-drop, 4, (i+building.index)%3));
   ctx.globalAlpha = 1;
 }
+
+// A brief glint across a few existing bulbs, independent of purchase lighting.
+export function glimmer(ctx, points, age) {
+  const mid = Math.floor(points.length/2);
+  for (let i=Math.max(0,mid-2); i<=Math.min(mid+2,points.length-1); i++) {
+    const phase = (age-(i-mid+2)*85)/1250;
+    if (phase<=0 || phase>=1) continue;
+    const [x,y] = points[i];
+    const strength = Math.sin(Math.PI*phase)**2;
+    ctx.globalAlpha = strength*(.88-Math.abs(i-mid)*.19);
+    bulb(ctx,x,y,5+strength*3,0);
+    if (i===mid) bulb(ctx,x,y,14*strength,1);
+  }
+}

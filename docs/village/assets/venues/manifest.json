@@ -50,7 +50,7 @@
     {
       "id": "eomuk-1",
       "category": "노점",
-      "name": "오뎅",
+      "name": "어묵 노점",
       "form": 1,
       "label": "맞배 천막",
       "file": "eomuk-1.svg",
@@ -59,7 +59,7 @@
     {
       "id": "eomuk-2",
       "category": "노점",
-      "name": "오뎅",
+      "name": "어묵 노점",
       "form": 2,
       "label": "짧은 천 커튼",
       "file": "eomuk-2.svg",
@@ -124,7 +124,7 @@
       "category": "동네 상점",
       "name": "서점",
       "form": 1,
-      "label": "외쪽지붕과 책 차양",
+      "label": "외쪽지붕과 펼친 책",
       "file": "bookstore-1.svg",
       "model": "models/bookstore-1.glb"
     },
@@ -133,7 +133,7 @@
       "category": "동네 상점",
       "name": "서점",
       "form": 2,
-      "label": "두 높이의 서가와 책 차양",
+      "label": "계단식 지붕과 펼친 책",
       "file": "bookstore-2.svg",
       "model": "models/bookstore-2.glb"
     },
@@ -196,7 +196,7 @@
       "category": "겨울 가정집",
       "name": "다락집",
       "form": 1,
-      "label": "외돌출 다락창",
+      "label": "맞배지붕과 다락창",
       "file": "attic-house-1.svg",
       "model": "models/attic-house-1.glb"
     },

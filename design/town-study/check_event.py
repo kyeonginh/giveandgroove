@@ -269,7 +269,7 @@ def check_pages(browser, base, password):
         const brush = el.getContext('2d');
         const draw = brush.drawImage.bind(brush);
         brush.drawImage = (image, ...args) => {
-          if (image.src?.endsWith('/join/venues.webp')) el.dataset.arrival = (args[0]+args[1]*8)/args[2];
+          if (image.src?.split('?')[0].endsWith('/join/venues.webp')) el.dataset.arrival = (args[0]+args[1]*8)/args[2];
           draw(image, ...args);
         };
     }""")

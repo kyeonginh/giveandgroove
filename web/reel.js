@@ -1,3 +1,4 @@
+import {drawPool} from '../docs/village/town/draw-pool.js';
 import {venues} from '../docs/village/town/admissions.js';
 
 // Each model has three colors. The garden pairs feature different sculptures.
@@ -28,7 +29,10 @@ function labelVenue(node,pick){
   node.classList.toggle('long',en.length>=16);
   node.replaceChildren(korean,' ',english);
 }
-const random=()=>Math.floor(Math.random()*venues.length);
+function random(...exclude){
+  const choices=drawPool.filter(id=>!exclude.some(prev=>prev!=null && title(id)===title(prev)));
+  return choices[Math.floor(Math.random()*choices.length)];
+}
 const delays=[65,55,55,55,55,55,55,55,55,55,60,65,70,80,95,115,140,180,235,315,445,645];
 
 function clicks(button){
@@ -195,7 +199,7 @@ function buildingLift(glass,reduced,place){
 export function createReel(canvas,button,place){
   const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks(canvas.ownerDocument.getElementById('sound'));
   const strip=new Image();
-  strip.src='join/venues.webp?v=2';
+  strip.src='join/venues.webp?v=3';
   let bases;
   const ready=strip.decode().then(()=>{bases=measureBases(strip);});
   const ground=size*.9375;
@@ -214,7 +218,7 @@ export function createReel(canvas,button,place){
   function preload(pick){
     if(!tiles.has(pick)){
       const img=new Image();
-      img.src='join/tiles/'+pick+'.webp?v=2';
+      img.src='join/tiles/'+pick+'.webp?v=3';
       // Retain only this spin's full-size tiles. The strip covers slow or failed requests.
       tiles.set(pick,{img,ready:img.decode().catch(()=>{})});
     }
@@ -261,13 +265,14 @@ export function createReel(canvas,button,place){
   function spin(done){
     sound.enable();
     dial.wind();
+    // Decide the result first so the penultimate frame cannot skew its odds.
+    const pick=random(current);
     const reel=[current??random()];
-    for(const _ of delays){
-      let next;
-      do{next=random();}while(title(next)===title(reel.at(-1)) || (current!=null && title(next)===title(current)));
-      reel.push(next);
+    while(reel.length<delays.length){
+      const lastFrame=reel.length===delays.length-1;
+      reel.push(random(current,reel.at(-1),lastFrame?pick:null));
     }
-    const pick=reel.at(-1);
+    reel.push(pick);
     const needed=new Set(reel);
     let start,step=0;
     function finish(){
