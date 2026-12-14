@@ -134,6 +134,32 @@ def check_team(browser, base, password):
     print("Registration, verification, approval, role change, removal and password reset passed")
 
 
+def check_expired_links(browser, base):
+    page = browser.new_page()
+    connections = []
+    page.on("websocket", lambda socket: connections.append(socket.url))
+    page.on("request", lambda request: connections.append(request.url)
+            if request.resource_type in ("xhr", "fetch") else None)
+    for route in ("", "join/", "admin/", "screen/", "staff/payment/", "staff/donation/",
+                  "donate/", "donate/?staff&", "join/?mode=live&"):
+        url = base + route + ("" if "?" in route else "?") + "mode=rehearsal"
+        page.goto(url)
+        expect(page).to_have_url(url)
+        expect(page.get_by_role("heading", name="만료된 링크입니다")).to_be_visible()
+        expect(page.locator("a, button, input, iframe")).to_have_count(0)
+    page.reload()
+    expect(page.get_by_role("heading", name="만료된 링크입니다")).to_be_visible()
+    assert not connections, connections
+    page.goto(base)
+    expect(page.locator('a[href="join/"]')).to_be_visible()
+    page.goto(base + "donate/?staff")
+    expect(page).to_have_url(base + "staff/payment/")
+    page.goto(base + "admin/?mode=live&lang=ko#signup")
+    expect(page).to_have_url(base + "admin/?lang=ko#signup")
+    page.context.close()
+    print("Expired links blocked before Firebase, live links preserved")
+
+
 def check_pages(browser, base, password):
     errors = []
 
@@ -141,9 +167,7 @@ def check_pages(browser, base, password):
         page = browser.new_context(viewport={"width": 1280 if role else 390, "height": 850}).new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("dialog", lambda dialog: dialog.accept())
-        # A previously printed QR must join the same event as the canonical URL.
-        legacy = "?mode=rehearsal" if route in ("join", "staff/donation") else ""
-        page.goto(base + route + "/" + legacy)
+        page.goto(base + route + "/")
         expect(page).to_have_url(base + route + "/")
         if role:
             page.locator("#email").fill(role + "@example.test")
@@ -352,6 +376,7 @@ if __name__ == "__main__":
         browser = driver.chromium.launch(
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
             args=["--enable-unsafe-swiftshader"])
+        check_expired_links(browser, f"http://127.0.0.1:{server.server_port}/")
         check_team(browser, f"http://127.0.0.1:{server.server_port}/", password)
         check_pages(browser, f"http://127.0.0.1:{server.server_port}/", password)
         browser.close()

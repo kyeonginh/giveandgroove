@@ -4,6 +4,7 @@ import {initializeAuth, signInAnonymously, connectAuthEmulator,
 import {getDatabase, goOffline, goOnline, ref, push, set, onValue, serverTimestamp, update, connectDatabaseEmulator} from 'firebase/database';
 import {operatorLogin, teamManagement} from './accounts.js';
 import QRCode from 'qrcode';
+import {acceptEventLink} from '../docs/event-link.js';
 import {createReel} from './reel.js';
 import {venues} from '../docs/village/town/admissions.js';
 import {fields, units, summarize} from './round.js';
@@ -11,19 +12,12 @@ import {fields, units, summarize} from './round.js';
 const el = id => document.getElementById(id);
 const page = document.body.dataset.page;
 const guest = page === 'join';
-// Historic QR codes and bookmarks open the same event. Keep auth links intact.
-const url = new URL(location.href);
-if(['rehearsal','live'].includes(url.searchParams.get('mode'))){
-  url.searchParams.delete('mode');
-  history.replaceState(history.state,'',url);
-}
 const link = route => new URL(route, document.baseURI).href;
 const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const config = local ? {
   projectId:'demo-interaction-tree', apiKey:'demo-key',
   databaseURL:'https://demo-interaction-tree-default-rtdb.firebaseio.com'
 } : window.eventFirebase;
-const app = initializeApp(config, guest ? 'admission' : 'operator');
 let auth, db;
 const path = suffix => ref(db,'wall/live/'+suffix);
 const status = text => {
@@ -99,6 +93,7 @@ function subscribe(user,role) {
 }
 
 async function start(){
+  const app = initializeApp(config, guest ? 'admission' : 'operator');
   if(guest && el('retry'))el('retry').onclick=()=>location.reload();
   auth=initializeAuth(app,{persistence:guest?browserLocalPersistence:browserSessionPersistence});
   db=getDatabase(app);
@@ -526,6 +521,8 @@ function setupScreen(){
   },fail);
 }
 
-// Read persisted identity inside the lock, including when two new tabs open at once.
-const startup=guest && navigator.locks ? navigator.locks.request('gg-entry',start) : start();
-startup.catch(error=>fail(error,guest?'익명 로그인':'운영 화면 연결'));
+if(acceptEventLink()){
+  // Read persisted identity inside the lock, including when two new tabs open at once.
+  const startup=guest && navigator.locks ? navigator.locks.request('gg-entry',start) : start();
+  startup.catch(error=>fail(error,guest?'익명 로그인':'운영 화면 연결'));
+}

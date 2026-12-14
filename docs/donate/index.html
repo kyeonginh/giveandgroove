@@ -6,11 +6,12 @@
 <link rel="stylesheet" href="../event.css">
 </head>
 <body>
-<main><nav><a href="../staff/donation/">기부 기록</a><a href="../staff/payment/">결제 기록</a></nav></main>
-<script>
-const params = new URLSearchParams(location.search);
-const route = params.has('staff') ? 'payment' : 'donation';
-location.replace('../staff/' + route + '/');
+<script type="module">
+import {acceptEventLink} from '../event-link.js';
+if (acceptEventLink()) {
+  const route = new URLSearchParams(location.search).has('staff') ? 'payment' : 'donation';
+  location.replace('../staff/' + route + '/');
+}
 </script>
 </body>
 </html>

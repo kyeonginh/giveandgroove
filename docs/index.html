@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="event.css">
 </head>
 <body data-page="join">
-<main>
+<main hidden>
 <header><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></header>
 <section class="invite">
 <h1 lang="en">Welcome to the village</h1>
@@ -22,5 +22,9 @@
 </details>
 </section>
 </main>
+<script type="module">
+import {acceptEventLink} from './event-link.js';
+if (acceptEventLink()) document.querySelector('main').hidden = false;
+</script>
 </body>
 </html>
