@@ -15,7 +15,7 @@ if (new URLSearchParams(location.search).has('preview')) {
   if(!window.frameElement)location.replace(new URL('preview/',document.baseURI));
 } else {
   await import('./config.js');
-  await import('./app.js?v=16');
+  await import('./app.js?v=17');
 }
 </script>
 </head>
@@ -64,9 +64,9 @@ if (new URLSearchParams(location.search).has('preview')) {
   <small id="hint" lang="ko"></small>
 </div>
 <div class="reel-actions">
-  <button id="enter" aria-pressed="false" disabled>
+  <button id="enter" aria-label="Power" aria-pressed="false" disabled>
     <span class="socket" aria-hidden="true"><span class="rocker"></span></span>
-    <span id="power-label">Enter</span>
+    <span id="power-label">Off</span>
   </button>
   <button id="spin" disabled>
     <span class="wheel" aria-hidden="true"><span class="rotor"></span></span>

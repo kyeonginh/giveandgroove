@@ -58,14 +58,14 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     }
     if(entry && rolling){reel.stop();rolling=false;}
     const complete=entry && !pending;
-    const emptyPhase=lightingTimer?'lighting':opened?'start':'welcome';
-    const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':emptyPhase;
-    const locked=!summary || !canWrite() || rolling || pending || Boolean(entry);
+    const poweredPhase=lightingTimer?'lighting':rolling?'rolling':choice!=null?'ready':'start';
+    const phase=complete?'done':pending?'saving':opened?poweredPhase:'welcome';
+    const locked=!summary || !canWrite() || pending || Boolean(entry);
     content.dataset.phase=phase;
     content.toggleAttribute('data-closed',Boolean(control?.closed));
-    power.disabled=locked || phase==='lighting' || phase==='ready';
+    power.disabled=locked;
     power.setAttribute('aria-pressed',String(phase!=='welcome'));
-    el('power-label').textContent=phase==='welcome'?'Enter':'On';
+    el('power-label').textContent=phase==='welcome'?'Off':'On';
     spin.disabled=!loaded || locked || (phase!=='start' && phase!=='ready');
     el('spin-label').textContent=rolling?'Spinning…':choice!=null?'Spin Again':'Spin';
     reel.allowLift(phase==='ready' && !locked,pending);
@@ -73,7 +73,7 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
       if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
       reel.caption(entry.pick);
     }else if(loaded && !rolling){
-      reel.show(choice);
+      reel.show(opened?choice:null);
     }
 
     let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
@@ -108,6 +108,11 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     if(power.disabled || power.hidden)return;
     // Power is local. Only lifting the chosen building records an entry.
     opened=!opened;
+    if(!opened){
+      clearTimeout(lightingTimer);
+      lightingTimer=null;
+      if(rolling){reel.stop();rolling=false;}
+    }
     reel.switchPower(opened);
     if(persist)try{
       if(opened)localStorage.setItem(welcomeKey,key);
