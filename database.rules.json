@@ -20,25 +20,42 @@
       }
     },
     "roles": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('roles').child(auth.uid).val() === 'admin'",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('roles').child(auth.uid).val() === 'admin' && auth.uid !== $uid && (!newData.exists() || data.exists() || root.child('operators').child($uid).exists())",
+        ".validate": "newData.val() === 'admin' || newData.val() === 'manager' || newData.val() === 'staff' || newData.val() === 'display'"
+      }
+    },
+    "operators": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('roles').child(auth.uid).val() === 'admin'",
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && ((auth.uid === $uid && auth.token.email_verified === true && !data.exists() && newData.exists()) || (auth.uid !== $uid && root.child('roles').child(auth.uid).val() === 'admin' && !newData.exists()))",
+        ".validate": "newData.hasChildren(['email','at']) && newData.child('email').isString() && newData.child('email').val() === auth.token.email && newData.child('at').val() === now",
+        "$other": {
+          ".validate": "$other === 'email' || $other === 'at'"
+        }
       }
     },
     "wall": {
       "$room": {
         "control": {
           ".read": "auth != null",
-          ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'admin' && newData.exists()",
-          ".validate": "newData.hasChildren(['round','gate','closed']) && newData.child('closed').isBoolean() && newData.child('gate').isString() && newData.child('round').isString()"
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && newData.exists() && (root.child('roles').child(auth.uid).val() === 'admin' || (root.child('roles').child(auth.uid).val() === 'manager' && newData.child('closed').val() === false && ((!data.exists() && newData.child('round').val() === 'first') || (data.child('closed').val() === false && newData.child('round').val() === data.child('round').val()))))",
+          ".validate": "newData.hasChildren(['round','gate','closed']) && newData.child('closed').isBoolean() && newData.child('gate').isString() && newData.child('round').isString() && newData.child('gate').val().matches(/^[-_A-Za-z0-9]{1,64}$/) && newData.child('round').val().matches(/^[-_A-Za-z0-9]{1,64}$/)",
+          "$other": {
+            ".validate": "$other === 'round' || $other === 'gate' || $other === 'closed'"
+          }
         },
         "rounds": {
           "$round": {
             "events": {
-              ".read": "auth != null && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'staff' || root.child('roles').child(auth.uid).val() === 'display')",
+              ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager' || root.child('roles').child(auth.uid).val() === 'staff' || root.child('roles').child(auth.uid).val() === 'display')",
               "$id": {
                 ".read": "auth != null && ((!root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_first') || (root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_'+root.child('wall').child($room).child('control').child('gate').val()))",
                 ".write": "auth != null && !data.exists() && newData.exists() && ((root.child('wall').child($room).child('control').child('round').val() === $round || (!root.child('wall').child($room).child('control').exists() && $round === 'first')) && root.child('wall').child($room).child('control').child('closed').val() !== true) && newData.child('owner').val() === auth.uid",
-                ".validate": "newData.hasChildren(['owner','at','action','field','value']) && newData.child('at').val() === now && (newData.child('field').val() === 'guests' || newData.child('field').val() === 'gifts' || newData.child('field').val() === 'sales') && ((newData.child('action').val() === 'join' && newData.child('field').val() === 'guests' && ((!root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_first') || (root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_'+root.child('wall').child($room).child('control').child('gate').val())) && newData.child('value').val() === 1 && newData.hasChild('pick')) || ((root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'staff') && newData.child('field').val() !== 'guests' && ((newData.child('action').val() === 'add' && newData.child('value').val() === 1) || (newData.child('action').val() === 'undo' && newData.child('value').val() === -1 && newData.hasChild('target') && $id === 'undo_'+newData.child('target').val() && data.parent().child(newData.child('target').val()).child('owner').val() === auth.uid && data.parent().child(newData.child('target').val()).child('field').val() === newData.child('field').val() && data.parent().child(newData.child('target').val()).child('action').val() === 'add' && data.parent().child(newData.child('target').val()).child('value').val() === 1))) || (auth != null && root.child('roles').child(auth.uid).val() === 'admin' && ((newData.child('action').val() === 'set' && newData.child('value').val() >= 0) || (newData.child('action').val() === 'add' && (newData.child('value').val() === -1 || newData.child('value').val() === 1)))))",
+                ".validate": "newData.hasChildren(['owner','at','action','field','value']) && newData.child('at').val() === now && (newData.child('field').val() === 'guests' || newData.child('field').val() === 'gifts' || newData.child('field').val() === 'sales') && ((newData.child('action').val() === 'join' && newData.child('field').val() === 'guests' && ((!root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_first') || (root.child('wall').child($room).child('control').exists() && $id === auth.uid+'_'+root.child('wall').child($room).child('control').child('gate').val())) && newData.child('value').val() === 1 && newData.hasChild('pick')) || (auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager' || root.child('roles').child(auth.uid).val() === 'staff') && newData.child('field').val() !== 'guests' && ((newData.child('action').val() === 'add' && newData.child('value').val() === 1) || (newData.child('action').val() === 'undo' && newData.child('value').val() === -1 && newData.hasChild('target') && $id === 'undo_'+newData.child('target').val() && data.parent().child(newData.child('target').val()).child('owner').val() === auth.uid && data.parent().child(newData.child('target').val()).child('field').val() === newData.child('field').val() && data.parent().child(newData.child('target').val()).child('action').val() === 'add' && data.parent().child(newData.child('target').val()).child('value').val() === 1))) || (auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager') && ((newData.child('action').val() === 'set' && newData.child('value').val() >= 0) || (newData.child('action').val() === 'add' && (newData.child('value').val() === -1 || newData.child('value').val() === 1)))))",
                 "value": {
                   ".validate": "newData.isNumber() && newData.val()%1 === 0 && newData.val() <= 999999"
                 },
@@ -56,13 +73,13 @@
           }
         },
         "display": {
-          ".read": "auth != null && root.child('roles').child(auth.uid).val() === 'admin'",
-          ".write": "auth != null && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'display')",
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager')",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'display')",
           ".validate": "newData.hasChildren(['id','at','round']) && newData.child('at').val() === now && newData.child('preview').isString() && newData.child('preview').val().length < 200000 && newData.child('preview').val().beginsWith('data:image/jpeg;base64,')"
         },
         "command": {
-          ".read": "auth != null && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'display')",
-          ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'admin'",
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'display')",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('roles').child(auth.uid).val() === 'admin'",
           ".validate": "newData.hasChildren(['at','action','device','round','id']) && newData.child('at').val() === now"
         },
         ".validate": "$room === 'rehearsal' || $room === 'live'"

@@ -4,8 +4,8 @@
 
 GitHub Pages는 `docs/`를 게시합니다. 운영 페이지는 Firebase Authentication과 Realtime Database를 사용합니다.
 
-1. Firebase Authentication에서 익명과 이메일/비밀번호 로그인을 켭니다. 운영자 이메일 계정을 만들고 Realtime Database **데이터** 탭에서 `roles/<계정 UID>`에 문자열 `admin`을 저장합니다. 기부·결제 담당 전용 계정은 `staff`, 송출 전용 계정은 `display`로 지정합니다. 관리자 계정으로 모두 열 수도 있습니다.
-2. Realtime Database **규칙** 탭에 [규칙 파일](database.rules.json)을 반영합니다. 기존에 별도 설정한 경로가 있으면 병합 후 게시합니다. CLI에서는 `firebase deploy --only database --project interaction-tree`를 사용합니다. GitHub Pages 배포와 DB 규칙 게시는 별도입니다.
+1. Firebase Authentication에서 익명과 이메일/비밀번호 로그인을 켭니다. **Realtime Database → 규칙**에 [규칙 파일](database.rules.json)을 게시합니다. 기존에 별도 설정한 경로가 있으면 병합합니다. CLI에서는 `firebase deploy --only database --project interaction-tree`를 사용합니다. GitHub Pages와 DB 규칙은 따로 배포합니다.
+2. **최초 총관리자**는 기존 이메일 로그인 계정으로 `roles/<UID>` 값이 `admin`이면 그대로 사용합니다. 처음 설정할 때는 [회원가입](https://kyeonginh.com/interaction_tree/admin/#signup) 후 인증 메일의 링크를 열고 돌아와 승인 신청을 누릅니다. ‘최초 총관리자 설정’에서 내 UID를 복사해 Firebase 데이터의 `roles` 아래 키로 넣고 문자열 값 `admin`을 저장합니다. 익명 UID에 운영 권한을 부여하지 마세요.
 3. [리허설 관리](https://kyeonginh.com/interaction_tree/admin/?mode=rehearsal)에서 로그인하고 송출 화면을 열어 로그인합니다. 송출 PC는 전체 화면으로 전환합니다. 관리자 창에서 약 3초마다 갱신되는 미리보기를 확인하고 리허설 QR과 담당자 버튼을 테스트합니다. 실전과 리허설은 각각 송출 한 대를 기준으로 합니다.
 4. [실전 관리](https://kyeonginh.com/interaction_tree/admin/)에서 **실전 입장 QR**을 저장해 안내문에 넣습니다. QR은 고정 주소 `join/`으로 연결됩니다. 리허설 링크에는 `?mode=rehearsal`이 붙습니다. 실전과 리허설 기록은 분리됩니다.
 5. 행사 종료 시 **행사 마감**으로 집계를 확정한 뒤 **영상 미리 준비**를 누릅니다. 준비 완료 후 재생합니다. 영상은 송출 브라우저에 저장되며 수치가 바뀌면 다시 준비해야 합니다.
@@ -19,6 +19,14 @@ GitHub Pages는 `docs/`를 게시합니다. 운영 페이지는 Firebase Authent
 | `village/town/` | 행사 데이터와 독립된 시뮬레이터입니다. |
 
 기록은 `wall/{live 또는 rehearsal}/rounds/{회차}/events`에 누적합니다. 행사 전에 예상 동시 접속 수와 현장 공용 Wi-Fi의 IP당 익명 가입 한도를 확인합니다. 운영자 비밀번호와 서비스 계정 키는 저장소에 넣지 않습니다.
+
+### 운영진 관리
+
+- 총관리자가 **계정 관리 → 가입 링크 복사**로 공유합니다. 신청자가 자신의 이메일과 비밀번호를 등록한 뒤 이메일 인증을 마치고 **인증 완료 후 승인 신청**을 누르면 대기 목록에 표시됩니다. 로그인 화면에서 비밀번호 재설정 메일도 요청할 수 있습니다.
+- 총관리자가 신청자의 이메일을 확인하고 역할을 선택해 승인합니다. 역할은 실전과 리허설에 공통으로 적용됩니다. 승인 대기 중에는 운영 데이터를 사용할 수 없습니다.
+- 총관리자(`admin`)는 계정 관리와 행사 전체 운영을 담당합니다. 운영진(`manager`)은 입장·결제·기부 수치 조정과 송출 상태 확인, 스태프(`staff`)는 기부·결제 입력 및 본인 직전 기록 취소, 송출 담당(`display`)은 마을 송출을 할 수 있습니다.
+- 다른 계정의 역할을 바꾸거나 **삭제**로 운영진 권한과 명단을 제거할 수 있습니다. 삭제해도 과거 행사 기록과 Firebase Authentication 로그인 계정은 남습니다. 다시 신청하면 승인 대기부터 시작합니다. 인증 계정의 영구 삭제가 필요하면 Firebase Authentication에서 처리합니다.
+- 기존 수동 등록 계정은 명단에서 UID로 표시될 수 있습니다. 로그인 비밀번호는 Firebase Authentication에서 처리하고, 신청자 명단에는 인증한 이메일과 신청 시각만 기록합니다.
 
 ### 로컬 검증
 

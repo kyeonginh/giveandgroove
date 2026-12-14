@@ -1,7 +1,8 @@
 import {initializeApp} from 'firebase/app';
-import {initializeAuth, signInAnonymously, signInWithEmailAndPassword, connectAuthEmulator,
-  browserSessionPersistence, browserLocalPersistence, signOut} from 'firebase/auth';
+import {initializeAuth, signInAnonymously, connectAuthEmulator,
+  browserSessionPersistence, browserLocalPersistence} from 'firebase/auth';
 import {getDatabase, ref, push, set, onValue, serverTimestamp, update, connectDatabaseEmulator} from 'firebase/database';
+import {operatorLogin, teamManagement} from './accounts.js';
 import QRCode from 'qrcode';
 import {venues} from '../docs/village/town/admissions.js';
 import {fields, units, summarize} from './round.js';
@@ -64,10 +65,10 @@ async function operation(task) {
   finally { busy=false; render(); }
 }
 
-function subscribe(user) {
+function subscribe(user,role) {
   el('content').hidden=false;
   if(guest) setupEntry(user);
-  else if(page==='admin') setupAdmin();
+  else if(page==='admin') setupAdmin(user,role);
   else if(page==='screen') setupScreen();
   else setupStaff(user);
   onValue(ref(db,'.info/serverTimeOffset'),s=>{clockOffset=s.val()||0;});
@@ -107,38 +108,7 @@ async function start(){
     subscribe(auth.currentUser);
     return;
   }
-  const login=el('login');
-  async function authorize(user) {
-    let role;
-    try { role=await once(ref(db,'roles/'+user.uid)); }
-    catch(error){
-      login.hidden=false;
-      fail(error,'계정 역할 조회');
-      return;
-    }
-    const needed=page==='screen'?'display':page==='admin'?'admin':'staff';
-    if(role!=='admin' && role!==needed){
-      status('로그인은 됐지만 이 계정에는 '+(page==='admin'?'관리자':'운영')+' 권한이 없어요.');
-      login.hidden=false;
-      return;
-    }
-    login.hidden=true;
-    el('logout').hidden=false;
-    el('logout').onclick=async()=>{await signOut(auth);location.reload();};
-    status('');
-    subscribe(user);
-  }
-  login.onsubmit=async e=>{
-    e.preventDefault();
-    login.querySelector('button').disabled=true;
-    try{
-      const {user}=await signInWithEmailAndPassword(auth,el('email').value.trim(),el('password').value);
-      await authorize(user);
-    }catch(error){fail(error,'로그인');}
-    finally{el('password').value='';login.querySelector('button').disabled=false;}
-  };
-  if(auth.currentUser)await authorize(auth.currentUser);
-  else login.hidden=false;
+  operatorLogin({auth,db,page,link,subscribe,fail,status});
 }
 
 function setupEntry(user) {
@@ -228,7 +198,12 @@ function setupStaff(user){
   };
 }
 
-function setupAdmin(){
+function setupAdmin(user,role){
+  if(role==='admin')teamManagement(db,user,link);
+  else {
+    for(const node of document.querySelectorAll('[data-admin]'))node.hidden=true;
+    el('content').querySelector('h1').textContent='행사 관리 · 운영진';
+  }
   document.querySelectorAll('[data-route]').forEach(a=>{a.href=link(a.dataset.route);});
   el('switch').href=rehearsal?'admin/':'admin/?mode=rehearsal';
   el('switch').textContent=rehearsal?'실전 열기':'리허설 열기';

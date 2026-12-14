@@ -64,3 +64,29 @@ body[data-page=join]{min-height:100svh;background:radial-gradient(ellipse at 50%
 .setup li{display:list-item;padding:6px 0;border:none}
 .setup a{background:none;padding:0;border:0;color:var(--gold);text-decoration:underline}
 .setup code{color:#fff}
+.auth-links,.account-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.auth-links a,.auth-links button{display:inline-flex;align-items:center;background:none;padding:0;border:0;color:var(--gold);font-size:.92rem}
+.auth-links a:hover,.auth-links button:hover{text-decoration:underline}
+.account-actions>*{flex-basis:100%;text-align:center}
+.account-actions details{text-align:left;margin-top:12px}
+.account small,#team li div{overflow-wrap:anywhere}
+#team{width:680px;max-width:94vw;max-height:90svh;color:inherit}
+#team h2{font-size:1.4rem}
+#team h3{font-size:1rem;margin:16px 0 6px}
+#team ul{padding:0;max-height:32vh;overflow:auto;margin:0 0 18px;font-size:.95rem;color:#cdd7d8}
+#team li{gap:8px}
+#team li div{flex:1;color:#fff}
+#team li small,.team-invite small{display:block}
+#team button,#team select{font:inherit;padding:8px 12px}
+#team select{border-radius:8px;min-height:44px;background:#10181d;border:1px solid #526168;color:inherit}
+#team-status{color:var(--gold);font-size:.92rem}
+.team-invite{margin:16px 0;padding:16px;border-radius:12px;background:#10181d}
+.team-invite button,.setup p{margin-top:10px}
+#team .setup{border-top:1px solid var(--line);padding:14px 0 2px}
+@media(max-width:600px){
+ #team{padding:14px}
+ #team li{flex-wrap:wrap}
+ #team li div{flex-basis:100%}
+ #team select{flex:1}
+ #team button,#team select{font-size:.88rem;padding:8px}
+}

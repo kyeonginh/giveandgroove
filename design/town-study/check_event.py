@@ -63,6 +63,77 @@ def check_rules(staff):
     print("Guest, staff and duplicate-entry rules passed")
 
 
+def check_team(browser, base, password):
+    """Use the Auth emulator mail outbox. Nothing is sent to real addresses."""
+    auth = "http://127.0.0.1:9099/"
+    test_email = "new-" + secrets.token_hex(5) + "@example.test"
+
+    def code(kind):
+        outbox = auth + "emulator/v1/projects/demo-interaction-tree/oobCodes"
+        with urlopen(outbox) as res:
+            messages = json.load(res)["oobCodes"]
+        return next(m["oobCode"] for m in messages
+                    if m["email"] == test_email and m["requestType"] == kind)
+
+    def open_admin():
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.goto(base + "admin/?mode=rehearsal")
+        return page
+
+    def credentials(page, address):
+        page.locator("#email").fill(address)
+        page.locator("#password").fill(password)
+        page.locator("#login button.primary").click()
+
+    admin = open_admin()
+    credentials(admin, "admin@example.test")
+    admin.locator("#open-team").click(timeout=10000)
+    expect(admin.locator("#members")).to_contain_text("총관리자")
+    expect(admin.locator("#members li").filter(has_text="· 나").locator("select")).to_have_count(0)
+    new = open_admin()
+    new.get_by_text("회원가입", exact=True).click()
+    credentials(new, test_email)
+    apply = new.get_by_role("button", name="인증 완료 후 승인 신청")
+    apply.click(timeout=10000)
+    expect(new.locator("#status")).to_contain_text("인증을 먼저")
+    expect(admin.locator("#pending")).not_to_contain_text(test_email)
+    expect(new.locator("#content")).to_be_hidden()
+    url = auth + "identitytoolkit.googleapis.com/v1/accounts:update?key=demo-key"
+    body = json.dumps({"oobCode": code("VERIFY_EMAIL")}).encode()
+    with urlopen(Request(url, body, {"Content-Type": "application/json"})) as res:
+        assert res.status == 200
+    apply.click()
+    expect(new.locator(".account")).to_contain_text("승인 대기 중")
+    pending = admin.locator("#pending li").filter(has_text=test_email)
+    expect(pending).to_be_visible()
+    pending.locator("select").select_option("staff")
+    pending.get_by_text("승인", exact=True).click()
+    expect(new.locator(".account")).to_contain_text("기부 기록", timeout=12000)
+    expect(new.locator("#content")).to_be_hidden()
+    row = admin.locator("#members li").filter(has_text=test_email)
+    row.locator("select").select_option("manager")
+    row.get_by_text("변경", exact=True).click()
+    expect(new.locator("#stats")).to_be_visible(timeout=12000)
+    expect(new.locator("#open-team")).to_be_hidden()
+    expect(new.locator("#reset-event")).to_be_hidden()
+    new.get_by_role("button", name="기부 추가").click()
+    expect(admin.locator("#gifts")).to_have_text("1회")
+    row.get_by_text("삭제", exact=True).click()
+    expect(new.locator(".account")).to_contain_text("운영진 승인 신청", timeout=12000)
+    expect(new.locator("#content")).to_be_hidden()
+    expect(admin.locator("#pending")).not_to_contain_text(test_email)
+    new.locator("#logout").click()
+    new.get_by_text("비밀번호 찾기", exact=True).click()
+    new.locator("#email").fill(test_email)
+    new.locator("#login button.primary").click()
+    expect(new.locator("#status")).to_contain_text("재설정 메일")
+    assert code("PASSWORD_RESET")
+    new.context.close()
+    admin.context.close()
+    print("Registration, verification, approval, role change, removal and password reset passed")
+
+
 def check_pages(browser, base, password):
     errors = []
 
@@ -74,7 +145,7 @@ def check_pages(browser, base, password):
         if role:
             page.locator("#email").fill(role + "@example.test")
             page.locator("#password").fill(password)
-            page.locator("#login button").click()
+            page.locator("#login button.primary").click()
         return page
 
     admin = open_page("admin", "admin")
@@ -135,16 +206,34 @@ def check_pages(browser, base, password):
 
 if __name__ == "__main__":
     password = secrets.token_hex(16)
-    for role in ("admin", "display", "staff"):
+    accounts = {}
+    for role in ("admin", "display", "manager", "staff"):
         account = create_user(role + "@example.test", password)
+        accounts[role] = account
         data("roles/" + account["localId"], "owner", role)
-    check_rules(account)
+    check_rules(accounts["staff"])
+    admin, manager = accounts["admin"], accounts["manager"]
+    denied("roles/" + admin["localId"], admin["idToken"], "staff")
+    denied("roles/" + manager["localId"], manager["idToken"], "admin")
+    denied("roles/" + accounts["staff"]["localId"], manager["idToken"], "manager")
+    denied("operators", manager["idToken"])
+    denied("roles", accounts["staff"]["idToken"])
+    denied("wall/live/control", manager["idToken"], dict(round="new", gate="x", closed=False))
+    denied("wall/live/command", manager["idToken"], dict(action="play", at={".sv":"timestamp"}, device="x", round="first", id="test"))
+    unapproved = create_user("pending@example.test", password)
+    uid, token = unapproved["localId"], unapproved["idToken"]
+    denied("roles/" + uid, token, "admin")
+    denied("roles/" + uid, admin["idToken"], "admin")
+    denied("operators/" + uid, token, dict(email="pending@example.test", at={".sv":"timestamp"}))
+    denied("wall/live/rounds/first/events", token)
+    denied("wall/live/rounds/first/events/sale", token, dict(owner=uid, field="sales", action="add", value=1, at={".sv":"timestamp"}))
     handler = partial(SimpleHTTPRequestHandler, directory="docs")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as driver:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = driver.chromium.launch(
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
             args=["--enable-unsafe-swiftshader"])
+        check_team(browser, f"http://127.0.0.1:{server.server_port}/", password)
         check_pages(browser, f"http://127.0.0.1:{server.server_port}/", password)
         browser.close()
         server.shutdown()
