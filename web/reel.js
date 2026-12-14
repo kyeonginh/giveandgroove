@@ -87,7 +87,7 @@ function measureBases(strip){
 export function createReel(canvas){
   const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks();
   const strip=new Image();
-  strip.src='join/venues.webp';
+  strip.src='join/venues.webp?v=2';
   let bases;
   const ready=strip.decode().then(()=>{bases=measureBases(strip);});
   const ground=size*.9375;
@@ -103,7 +103,7 @@ export function createReel(canvas){
     if(selected===pick)return;
     selected=pick;
     const img=detail=new Image();
-    img.src='join/tiles/'+pick+'.webp';
+    img.src='join/tiles/'+pick+'.webp?v=2';
     img.decode().then(()=>{
       if(detail===img && !frame && current===pick)show(pick);
     }).catch(()=>{}); // The small reel is also a fallback on a slow connection.

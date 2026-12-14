@@ -34,7 +34,7 @@ body.reel[data-page] {
 .reel h1 {
   position:relative;width:fit-content;margin:0 auto;
   font:650 max(26px,min(10.8vw,5.3svh,48px))/.98 var(--display);
-  letter-spacing:-.045em;text-shadow:0 3px 0 #001b1366;
+  letter-spacing:-.045em;
 }
 .reel h1 span {display:block}
 .reel h1:before,.reel h1:after {
@@ -49,19 +49,24 @@ body.reel[data-page] {
   position:relative;left:50%;transform:translateX(-50%);
   width:var(--art);aspect-ratio:1;container-type:inline-size;
 }
+.globe-frame:before {
+  content:'';position:absolute;inset:86% 9% 2%;
+  background:radial-gradient(ellipse,#00150ed9 30%,transparent 70%);
+}
 .globe {
   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
-  mask-image:linear-gradient(transparent,#000 5%,#000 94%,transparent),
-    linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);
-  mask-composite:intersect;
+  -webkit-mask:url(globe-mask.svg) center/contain no-repeat;
+  mask:url(globe-mask.svg) center/contain no-repeat;
 }
 .glass {
   position:absolute;inset:5.8% 16.8% 35.3% 15.5%;overflow:hidden;
   clip-path:ellipse(50% 58% at 50% 58%);pointer-events:none;
 }
 #venue {
-  position:absolute;bottom:0;left:18.5%;width:62%;height:auto;
-  filter:drop-shadow(0 .15cqw .27cqw #69391c55);
+  position:absolute;bottom:1.8%;left:13%;width:70%;height:auto;filter:none;
+}
+[data-phase=ready] .glass,[data-phase=start] .glass,[data-phase=saving] .glass {
+  background:radial-gradient(ellipse 28% 6% at 49% 88%,#75401c45 25%,transparent);
 }
 [data-phase=rolling] #venue {mask-image:linear-gradient(transparent,#000 15%,#000 94%,transparent)}
 #result {

@@ -1,61 +1,67 @@
 <!doctype html>
 <html lang="ko">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>스노볼 서체 비교 · Give &amp; Groove</title>
 <style>
-@font-face{font-family:Pixelify;src:url(../fonts/pixelify.woff2)}
+@font-face{font-family:VillageSans;src:url(../fonts/village-sans.woff2);font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
-body{margin:0 auto;padding:28px 2vw;max-width:1680px;background:#151523;color:#f4ffff;font:15px/1.5 system-ui,sans-serif}
-header,nav,section{display:flex;align-items:center;gap:16px}
-h1{font:normal clamp(22px,3vw,36px) Pixelify,sans-serif;margin:0 auto 0 0;letter-spacing:-.035em}
+body{margin:0 auto;padding:24px 2vw;max-width:1680px;background:#091e19;color:#fff1d6;font:16px/1.5 VillageSans,system-ui,sans-serif}
+header,nav,section{display:flex;align-items:center;gap:14px}
 header{flex-wrap:wrap;margin-bottom:22px}
-header a{color:#ffdda3;text-underline-offset:5px}
+h1{font-size:clamp(21px,2.2vw,30px);letter-spacing:-.045em;margin:0 auto 0 0}
+header a{color:#ffdb90;font-size:14px}
 main{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
-article{border:1px solid #325054;background:#202133;border-radius:22px;overflow:hidden}
-section{padding:14px 16px;gap:12px}
-b,button{font:20px Pixelify,sans-serif;color:#ffdb8e}
-strong{letter-spacing:-.04em}
-small{display:block;color:#b7d0d0;margin-top:2px}
-p a,small a{color:inherit;text-underline-offset:3px}
+article{border:1px solid #365347;background:#15352a;border-radius:18px;overflow:hidden}
+section{padding:14px;gap:12px}
+b,button{font:700 21px VillageSans,system-ui,sans-serif;color:#ffdb8e}
+b{padding:0 4px}
+strong{letter-spacing:-.03em}
+small{display:block;color:#ccdbcc;margin-top:2px;font-size:13px}
+a{color:inherit;text-underline-offset:3px}
 img{width:100%;height:auto;display:block}
-nav{display:none}p{color:#acd3ce;line-height:1.65}
+nav{display:none}
+p{color:#ccdbcc;font-size:14px}
 @media(max-width:1100px){main{grid-template-columns:1fr 1fr}}
-@media(max-width:620px){
- body{padding:18px 12px}header{margin-bottom:14px;gap:6px}header a{font-size:13px}
- main{display:block}nav{display:flex;margin:12px 0;gap:8px}
- button{flex:1;min-height:42px;border:1px solid #2b5559;border-radius:14px;background:transparent}
- [aria-pressed=true]{background:#ffdc91;color:#102c30}
+@media(max-width:640px){
+ body{padding:16px 12px}
+ header{margin-bottom:10px;gap:6px}
+ header a{font-size:13px}
+ main{display:block}
+ nav{display:flex;position:sticky;top:0;padding:8px 0;background:#091e19;gap:8px}
+ button{flex:1;min-height:44px;border:1px solid #416351;border-radius:12px;background:transparent}
+ [aria-pressed=true]{background:#ffdc91;color:#102c24}
  article:not(.active){display:none}
 }
 </style>
-<header><h1>Snow globe / Type</h1><a href="../?mode=rehearsal">리허설에서 돌려보기 ↗</a></header>
-<nav aria-label="서체 선택"></nav>
+</head>
+<body>
+<header><h1>입장 화면 서체 비교</h1><a href="../?mode=rehearsal">리허설 열기 ↗</a></header>
+<nav aria-label="시안 선택"></nav>
 <main></main>
-<p>서체 이름을 누르면 원본을 볼 수 있어요. 위 화면은 비교용 이미지예요.</p>
-<p>크리스마스 레퍼런스 &nbsp;
-<a href="https://github.com/wilsonwuww/pixel-noel">Pixel Noël</a> ·
-<a href="https://github.com/cyberalecaway/Merry-Christmas-Animation">Merry Christmas Animation</a> ·
-<a href="https://github.com/Shu-Feather/christmas-tree-template">Christmas Tree</a></p>
+<p>서체 이름을 누르면 원본을 볼 수 있어요. 여기서 고른 시안은 실제 입장 화면에 적용되지 않아요.</p>
 <script>
 const styles=[
- ['A','둥근 픽셀','Pixelify Sans'],
- ['B','니트 레터링','Jersey 10'],
- ['C','레트로 게임','Silkscreen'],
- ['D','작은 도트','Tiny5']
+ ['A','크리스마스 카드','Fraunces','Gowun Batang'],
+ ['B','손글씨','Pacifico','Jua'],
+ ['C','둥근 장난감','Baloo 2','Jua'],
+ ['D','클래식 서점','DM Serif Display','Pretendard']
 ];
-const fonts=name=>'https://fonts.google.com/specimen/'+name.replaceAll(' ','+');
+const fonts=name=>name==='Pretendard'?'https://github.com/orioncactus/pretendard':'https://fonts.google.com/specimen/'+name.replaceAll(' ','+');
 const nav=document.querySelector('nav'),main=document.querySelector('main');
-for(const [id,label,latin] of styles){
+for(const [id,label,latin,korean] of styles){
  const button=document.createElement('button'),card=document.createElement('article');
  button.textContent=id;
+ button.setAttribute('aria-label',id+' '+label);
  button.onclick=()=>{
   for(const b of nav.children)b.setAttribute('aria-pressed',String(button===b));
   for(const item of main.children)item.classList.toggle('active',item===card);
  };
- card.innerHTML=`<section><b>${id}</b><div><strong>${label}</strong><small><a href="${fonts(latin)}">${latin}</a> × <a href="https://github.com/quiple/galmuri">Galmuri</a></small></div></section><img src="${id}.webp" width="780" height="1496" alt="${label} 스타일로 붕어빵을 뽑은 화면">`;
+ card.innerHTML=`<section><b>${id}</b><div><strong>${label}</strong><small><a href="${fonts(latin)}">${latin}</a> × <a href="${fonts(korean)}">${korean}</a></small></div></section><img src="${id}.webp?v=2" width="780" height="1688" alt="${label} 스타일로 음반 가게를 뽑은 화면">`;
  nav.append(button);main.append(card);
 }
 nav.firstChild.click();
 </script>
+</body>
 </html>

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -28,7 +29,7 @@ scene.render.film_transparent = True
 scene.view_settings.view_transform = 'Standard'
 scene.world = bpy.data.worlds.new('Soft skylight')
 scene.world.color = (.44, .48, .58)
-direction = Vector((6, -9, 6.8)).normalized()
+direction = Vector((5, -10, 4.45)).normalized()
 bpy.ops.object.camera_add(location=direction * 5)
 cam = scene.camera = bpy.context.object
 cam.rotation_euler = (-direction).to_track_quat('-Z', 'Y').to_euler()
@@ -44,6 +45,46 @@ for position, power, tint in [((-3,-5,7),2.45,(1,.84,.70)), ((3,4,5),1.55,(1,.78
 
 def color(code):
     return [((int(code[i:i+2],16)/255+.055)/1.055)**2.4 for i in (0,2,4)] + [1]
+
+
+def prepare_miniature(model, venue):
+    # The map's square paving tile must not travel with the miniature.
+    mesh = bmesh.new()
+    mesh.from_mesh(model.data)
+    pavement = [f for f in mesh.faces if model.data.materials[f.material_index].name.split('.')[0] == 'ground']
+    bmesh.ops.delete(mesh, geom=pavement, context='FACES')
+    mesh.to_mesh(model.data)
+    mesh.free()
+    # Give low shopfronts a little more height at the shallow globe angle.
+    if venue.startswith(('record-shop','courtyard-house','florist','row-house')):
+        for v in model.data.vertices:
+            v.co.z *= 1.30
+    footprint = [model.matrix_world @ v.co for v in model.data.vertices if v.co.z < .03]
+    left, right = min(v.x for v in footprint), max(v.x for v in footprint)
+    front, back = min(v.y for v in footprint), max(v.y for v in footprint)
+    # Uneven little snow banks nestle against the walls, leaving the doorway clear.
+    snow = bpy.data.materials.new('drift')
+    snow.use_nodes = True
+    shader = snow.node_tree.nodes['Principled BSDF']
+    shader.inputs['Base Color'].default_value = color('EEDBC6')
+    shader.inputs['Emission Color'].default_value = color('FCDDBE')
+    shader.inputs['Emission Strength'].default_value = .15
+    for x,y,rx,ry,h in [
+        (left+.06, front, .17,.11,.069), (left+.20, front-.018,.105,.087,.041),
+        ((left+right)*.5,front-.012,.205,.07,.033),
+        (right-.095,front,.215,.116,.079), (right-.21,front-.035,.15,.09,.052),
+        (right-.01,front+.108,.105,.21,.092), (right-.012,back-.11,.073,.145,.066),
+        (right+.023,front+.31,.064,.15,.051)]:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=(x,y,-.012))
+        bank = bpy.context.object
+        bank.scale = (rx,ry,h)
+        bank.data.materials.append(snow)
+        for v in bank.data.vertices:
+            v.co.z = max(v.co.z,.012/h)
+        model.select_set(True)
+        bpy.context.view_layer.objects.active = model
+        bpy.ops.object.join()
+    bpy.context.view_layer.update()
 
 
 def paint(model, tile):
@@ -77,6 +118,7 @@ with TemporaryDirectory() as temp:
             last = tile['venue']
             bpy.ops.import_scene.gltf(filepath=str(assets / 'models' / (last+'.glb')))
             model, = [o for o in bpy.context.selected_objects if o.type == 'MESH']
+            prepare_miniature(model, last)
             points = [model.matrix_world @ v.co for v in model.data.vertices]
             xs, ys = [[p.dot(axis) for p in points] for axis in (right, up)]
             cam.data.ortho_scale = max(max(xs)-min(xs), max(ys)-min(ys))*1.06
