@@ -96,7 +96,8 @@ if(new URLSearchParams(location.search).has('preview')){
     }
   });
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
-  import('./config.js').then(()=>import('./app.js?v=22')).catch(()=>{
+  // WebKit resolves inline import() relative to /enter/ even with a base element.
+  import('/config.js').then(()=>import('/app.js?v=22')).catch(()=>{
     stalled('입장 화면을 불러오지 못했어요. 다시 시도해 주세요.');
   });
 }
