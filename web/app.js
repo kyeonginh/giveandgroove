@@ -119,8 +119,8 @@ async function start(){
 }
 
 function setupEntry(user) {
-  const primary=el('enter'),again=el('reroll'),place=el('place');
-  const reel=createReel(el('venue'));
+  const power=el('enter'),spin=el('spin');
+  const reel=createReel(el('venue'),spin,place);
   const storageKey='give-groove.pick.'+room;
   const welcomeKey='give-groove.opened.'+room;
   let opened=false,lightingTimer;
@@ -173,13 +173,12 @@ function setupEntry(user) {
     const locked=!loaded || !summary || !canWrite() || rolling || pending || Boolean(entry);
     content.dataset.phase=phase;
     content.toggleAttribute('data-closed',Boolean(control?.closed));
-    primary.hidden=complete || pending || (choice!=null && !rolling);
-    place.hidden=phase!=='ready' && !pending;
-    again.hidden=phase!=='ready';
-    again.disabled=place.disabled=locked;
-    primary.disabled=locked || phase==='lighting';
-    primary.textContent=rolling?'Spinning…':phase==='welcome'?'Enter':'Spin';
-    place.textContent=pending?'Adding…':'Add to Village';
+    power.disabled=locked || phase==='lighting' || phase==='ready';
+    power.setAttribute('aria-pressed',String(phase!=='welcome'));
+    el('power-label').textContent=phase==='welcome'?'Enter':'On';
+    spin.disabled=locked || (phase!=='start' && phase!=='ready');
+    el('spin-label').textContent=rolling?'Spinning…':choice!=null?'Spin Again':'Spin';
+    reel.allowLift(phase==='ready' && !locked,pending);
     if(complete){
       if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
       reel.caption(entry.pick);
@@ -204,8 +203,8 @@ function setupEntry(user) {
       message='Finding your building…';
       hint='어떤 건물이 나올까요?';
     }else if(choice!=null){
-      message='Add it to the village or spin again.';
-      hint='마을에 넣은 뒤에는 바꿀 수 없어요.';
+      message='Swipe your building up to add it to the village, or spin again.';
+      hint='건물을 위로 밀어 마을에 넣어주세요. 마을에 넣은 뒤에는 바꿀 수 없어요.';
     }
     el('instruction').textContent=message;
     el('hint').textContent=hint;
@@ -215,18 +214,22 @@ function setupEntry(user) {
   reel.ready.then(()=>{loaded=true;render();}).catch(error=>{
     if(content.dataset.phase!=='done')fail(error,'이미지');
   });
-  primary.onclick=again.onclick=event=>{
-    if(event.currentTarget.hidden || event.currentTarget.disabled)return;
-    if(content.dataset.phase==='welcome'){
-      // Lighting the globe is local only. Only Add to Village records an entry.
-      opened=true;
-      try{localStorage.setItem(welcomeKey,key);}catch{}
-      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        lightingTimer=setTimeout(()=>{lightingTimer=null;render();},950);
-      }
-      render();
-      return;
+  power.onclick=()=>{
+    if(power.disabled || power.hidden)return;
+    // Power is local. Only lifting the chosen building records an entry.
+    opened=!opened;
+    reel.switchPower(opened);
+    try{
+      if(opened)localStorage.setItem(welcomeKey,key);
+      else localStorage.removeItem(welcomeKey);
+    }catch{}
+    if(opened && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      lightingTimer=setTimeout(()=>{lightingTimer=null;render();},950);
     }
+    render();
+  };
+  spin.onclick=()=>{
+    if(spin.disabled)return;
     rolling=true;
     status('');
     render();
@@ -237,8 +240,8 @@ function setupEntry(user) {
       render();
     });
   };
-  place.onclick=async()=>{
-    if(place.disabled || place.hidden || choice==null)return;
+  async function place(){
+    if(content.dataset.phase!=='ready' || !canWrite() || pending || choice==null)return;
     const target=path(eventPath()+user.uid+'_'+control.gate);
     const submitted=key;
     pending=true;
@@ -254,7 +257,7 @@ function setupEntry(user) {
     }finally{
       if(key===submitted){pending=false;render();}
     }
-  };
+  }
 }
 
 async function record(field,value,action='add',target) {

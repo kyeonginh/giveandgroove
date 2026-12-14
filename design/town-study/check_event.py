@@ -201,16 +201,25 @@ def check_pages(browser, base, password):
         };
     }""")
     phone.get_by_role("button", name="Spin", exact=True).click()
-    expect(phone.locator("#place")).to_be_hidden()
-    expect(phone.locator("#place")).to_be_visible(timeout=10000)
+    expect(phone.locator("#lift[role=button]")).to_be_hidden()
+    expect(phone.locator("#lift[role=button]")).to_be_visible(timeout=10000)
     assert phone.evaluate("window.labels.size") > 1
     frames = phone.evaluate("window.rollingFrames")
     assert any(width == 640 for width, _ in frames)
     assert all(width and smooth for width, smooth in frames)
     assert phone.locator("#result [lang=ko]").text_content()
     previous = phone.locator("#result").text_content()
-    phone.locator("#reroll").click()
-    expect(phone.locator("#place")).to_be_visible(timeout=10000)
+    phone.locator("#lift").click()
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "ready")
+    dial = phone.locator(".wheel").bounding_box()
+    x, y = dial["x"] + dial["width"] / 2, dial["y"] + dial["height"] / 2
+    phone.mouse.move(x, y - 23)
+    phone.mouse.down()
+    phone.mouse.move(x + 23, y, steps=4)
+    assert phone.locator(".rotor").evaluate("r => Math.abs(parseFloat(r.style.transform.slice(7)) - 90) < 10")
+    phone.mouse.up()
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "rolling")
+    expect(phone.locator("#lift[role=button]")).to_be_visible(timeout=10000)
     expect(phone.locator("#result")).not_to_have_text(previous)
     result = phone.locator("#result").text_content()
     expect(admin.locator("#guests")).to_have_text("0명")
@@ -218,9 +227,22 @@ def check_pages(browser, base, password):
     for page in (phone, other_tab):
         page.reload()
         expect(page.locator("#result")).to_have_text(result)
-        expect(page.locator("#place")).to_be_enabled()
-    for page in (phone, other_tab):
-        page.evaluate("document.getElementById('place').click()")
+        expect(page.locator("#lift[role=button]")).to_be_visible()
+    def swipe(distance):
+        glass = phone.locator("#lift").bounding_box()
+        x, y = glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * .7
+        phone.mouse.move(x, y)
+        phone.mouse.down()
+        phone.mouse.move(x, y - distance, steps=6)
+        phone.mouse.up()
+
+    phone.bring_to_front()
+    swipe(20)
+    swipe(-65)
+    expect(phone.locator("#content")).to_have_attribute("data-phase", "ready")
+    expect(admin.locator("#guests")).to_have_text("0명")
+    swipe(90)
+    other_tab.evaluate("document.getElementById('lift').click()")
     expect(phone.locator("#content")).to_have_attribute("data-phase", "done")
     pick = phone.evaluate("JSON.parse(localStorage['give-groove.pick.rehearsal']).pick")
     expect(phone.locator("#instruction")).to_contain_text("Added to the village")
@@ -239,7 +261,7 @@ def check_pages(browser, base, password):
     assert not phone.locator("#content").evaluate("el => el.classList.contains('launch')")
     assert set(phone.evaluate("window.firstPhases")) == {"done"}
     expect(phone.locator("#venue")).to_have_css("opacity", "0")
-    for selector in ("#enter", "#reroll", "#place"):
+    for selector in ("#enter", "#spin", "#lift[role=button]"):
         expect(phone.locator(selector)).to_be_hidden()
     expect(admin.locator("#guests")).to_have_text("1명")
     expect(wall.locator("#guests-value")).to_have_text("1명")
@@ -277,7 +299,7 @@ def check_pages(browser, base, password):
     phone.get_by_role("button", name="Enter", exact=True).click()
     expect_empty_globe(phone, "start")
     phone.get_by_role("button", name="Spin", exact=True).click()
-    phone.locator("#place").click()
+    phone.locator("#lift[role=button]").press("Enter")
     expect(admin.locator("#guests")).to_have_text("1명")
     prepare = admin.locator("[data-command=prepare]")
     expect(prepare).to_be_disabled()
