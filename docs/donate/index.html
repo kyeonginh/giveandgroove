@@ -10,7 +10,7 @@
 <script>
 const params = new URLSearchParams(location.search);
 const route = params.has('staff') ? 'payment' : 'donation';
-location.replace('../staff/' + route + '/' + (params.get('mode') === 'rehearsal' ? '?mode=rehearsal' : ''));
+location.replace('../staff/' + route + '/');
 </script>
 </body>
 </html>

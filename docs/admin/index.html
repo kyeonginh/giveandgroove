@@ -6,11 +6,11 @@
 <title>행사 관리 · Give &amp; Groove</title>
 <link rel="icon" href="village/town/layers/brass-topper.webp">
 <link rel="stylesheet" href="event.css?v=4">
-<script src="config.js"></script><script type="module" src="app.js?v=6"></script>
+<script src="config.js"></script><script type="module" src="app.js?v=14"></script>
 </head>
 <body data-page="admin">
 <main>
-<header><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"><span id="mode"></span><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button></header>
+<header><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button></header>
 <p id="status" role="status"></p>
 <form id="login" class="panel narrow" hidden>
 <h1>행사 관리</h1>
@@ -21,7 +21,7 @@
 <section id="content" hidden>
 <nav>
 <h1>행사 관리</h1>
-<button id="open-team" hidden>계정 관리</button><a id="switch"></a><button id="qr">입장 QR</button><a data-admin data-route="screen/" target="_blank">송출 화면 ↗</a>
+<button id="open-team" hidden>계정 관리</button><button id="qr">입장 QR</button><a data-admin data-route="screen/" target="_blank">송출 화면 ↗</a>
 </nav>
 <div class="stats" id="stats"></div>
 <div class="dashboard">
@@ -49,7 +49,7 @@
 <div class="row"><h2 id="team-title">계정 관리</h2><button onclick="this.closest('dialog').close()">닫기</button></div>
 <div class="team-invite">
 <p>운영진 추가</p>
-<small>가입 링크를 공유하고 이메일 인증을 마친 신청자를 승인하세요. 실전과 리허설에 함께 적용돼요.</small>
+<small>가입 링크를 공유하고 이메일 인증을 마친 신청자를 승인하세요.</small>
 <button id="invite">가입 링크 복사</button>
 <input id="invite-url" readonly hidden aria-label="회원가입 링크">
 </div>

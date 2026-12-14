@@ -14,7 +14,7 @@ import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths} from './ending-roads.js?v=7';
-import {drawGiftStar, giftStarDuration, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=29';
+import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawSky, drawRisingStar, filmDuration} from './ending.js?v=30';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const giftFocus = byId('gift-focus');
@@ -46,8 +46,14 @@ const version = sceneUrl.search;
 let town, images, shadeMask, outerMask, crowdLight, sorted, selected = -1, arrivals = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
-const giftSweepDuration=1050;
-let giftStarAt=-Infinity;
+const giftSweepDuration=1050, stormDuration=5800, starFadeDuration=1200;
+let giftStarAt=-Infinity, starFrom=1;
+function starLightAt(t){
+  const age=t-burstStart;
+  const remaining=clamp((stormDuration-age)/starFadeDuration);
+  const brightness=starFrom+(1-starFrom)*ease(age/350);
+  return brightness*remaining*remaining*(3-2*remaining);
+}
 let lastWeather = false, dirty = true;
 let visibleStreet, drawStreetLights, drawReflections, pathLights;
 const purchaseButton = document.querySelector('[data-increment="sales"]');
@@ -141,10 +147,13 @@ function change(key, value, play = false) {
   if (key === 'gifts') {
     giftFrom = giftLightAt(now);
     stormFrom = stormAt(now);
+    // A second donation extends the same star, even if it has begun fading.
+    const continuing=now<burstStart+stormDuration;
+    starFrom=continuing?starLightAt(now):1;
     burstStart = play && value>old ? now : -Infinity;
     stormStart=burstStart;
     if(burstStart===-Infinity)giftStarAt=-Infinity;
-    else if(now>=giftStarAt+giftStarDuration)giftStarAt=now+giftSweepDuration;
+    else if(!continuing)giftStarAt=now+giftSweepDuration;
   }
   state[key] = value;
   if(key==='sales')prepareResidents();
@@ -503,12 +512,8 @@ function paint(t,ms=filmTime(t),capture=false) {
     }
     ctx.restore();
   }
-  if (!film && state.gifts && burstStart!==-Infinity) {
-    // Let a visible star fade fully on rapid presses, then honour the latest donation.
-    const latest=burstStart+giftSweepDuration;
-    if(t>=giftStarAt+giftStarDuration && latest>giftStarAt)
-      giftStarAt=Math.max(giftStarAt+giftStarDuration,latest);
-    drawGiftStar(ctx,town,images['brass-topper'],t-giftStarAt,motion.matches);
+  if (!film && state.gifts && t>=giftStarAt && t<burstStart+stormDuration) {
+    drawGiftStar(ctx,town,images['brass-topper'],t-giftStarAt,starLightAt(t),motion.matches);
   }
   shadeVillage(ctx,shot,shadeMask,outerMask);
   for(const [p,age] of highlights)drawArrival(ctx,p,age,motion.matches);
@@ -546,9 +551,9 @@ function snowSheet(size,count,minRadius,maxRadius,seed){
 let snowSheets;
 let stormFrom=0,stormStart=-Infinity;
 function stormAt(t){
-  const age=(t-stormStart)/1000;
-  if(!state.gifts || age>=5.8 || motion.matches)return 0;
-  return (stormFrom+(1-stormFrom)*ease(age/.68))*(1-ease((age-3.1)/2.7));
+  const age=t-stormStart;
+  if(!state.gifts || age>=stormDuration || motion.matches)return 0;
+  return (stormFrom+(1-stormFrom)*ease(age/680))*(1-ease((age-3100)/(stormDuration-3100)));
 }
 // A separate sparse layer has no haze, camera blur or foreground storm flakes.
 const driftingFlakes = Array.from({length:96}, (_,i) => {
@@ -607,7 +612,7 @@ function tick(t){
   frame=0;
   if(prepared.busy)return;
   const moving=playing || (!film && t<highlightUntil) || !film && !motion.matches && ((state.guests && t<(arrivals[state.guests-1]??-Infinity)+530) || t<lightStart+880);
-  const lighting=!film && (t<burstStart+5510 || t<giftStarAt+giftStarDuration);
+  const lighting=!film && t<burstStart+stormDuration;
   const walking=!film && !motion.matches && state.sales>=50;
   if(dirty || moving || lighting || (walking && t-lastWalkFrame>=45)){
     paint(t);dirty=false;lastWalkFrame=t;

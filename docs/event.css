@@ -7,7 +7,7 @@ header,nav,footer,.row,.buttons{display:flex;align-items:center;gap:12px;flex-wr
 header{min-height:90px;border-bottom:1px solid var(--line)}
 header img{width:135px}
 #connection{margin-left:auto;color:#9dd2bd}
-#mode,#status,.danger,#health.off{color:#ffb599}
+#status,.danger,#health.off{color:#ffb599}
 #status{margin:16px auto;text-align:center}
 button,a,input{border:1px solid #526168;background:#202e35;color:inherit;font:inherit;padding:10px 16px;border-radius:9px;text-decoration:none;cursor:pointer;min-height:44px}
 button:hover,a:hover{border-color:var(--gold)}

@@ -78,7 +78,7 @@ def check_team(browser, base, password):
     def open_admin():
         page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
         page.on("dialog", lambda dialog: dialog.accept())
-        page.goto(base + "admin/?mode=rehearsal")
+        page.goto(base + "admin/")
         return page
 
     def credentials(page, address):
@@ -141,7 +141,10 @@ def check_pages(browser, base, password):
         page = browser.new_context(viewport={"width": 1280 if role else 390, "height": 850}).new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("dialog", lambda dialog: dialog.accept())
-        page.goto(base + route + "/?mode=rehearsal")
+        # A previously printed QR must join the same event as the canonical URL.
+        legacy = "?mode=rehearsal" if route in ("join", "staff/donation") else ""
+        page.goto(base + route + "/" + legacy)
+        expect(page).to_have_url(base + route + "/")
         if role:
             page.locator("#email").fill(role + "@example.test")
             page.locator("#password").fill(password)
@@ -157,7 +160,7 @@ def check_pages(browser, base, password):
     expect(admin.locator("#health")).to_contain_text("송출 중", timeout=30000)
     expect(admin.locator("#preview")).to_be_visible()
     admin.locator("#qr").click()
-    assert admin.locator("#join-link").get_attribute("href") == base + "join/?mode=rehearsal"
+    assert admin.locator("#join-link").get_attribute("href") == base + "join/"
     admin.locator("#qr-modal button").click()
     def expect_empty_globe(page, phase):
         expect(page.locator("#enter")).to_be_enabled()
@@ -216,6 +219,8 @@ def check_pages(browser, base, password):
     phone.mouse.move(x, y - 23)
     phone.mouse.down()
     phone.mouse.move(x + 23, y, steps=4)
+    assert phone.locator(".wheel").bounding_box() == dial
+    assert phone.locator(".wheel").evaluate("w => getComputedStyle(w, '::before').transform === 'none'")
     assert phone.locator(".rotor").evaluate("r => Math.abs(parseFloat(r.style.transform.slice(7)) - 90) < 10")
     phone.mouse.up()
     expect(phone.locator("#content")).to_have_attribute("data-phase", "rolling")
@@ -244,7 +249,7 @@ def check_pages(browser, base, password):
     swipe(90)
     other_tab.evaluate("document.getElementById('lift').click()")
     expect(phone.locator("#content")).to_have_attribute("data-phase", "done")
-    pick = phone.evaluate("JSON.parse(localStorage['give-groove.pick.rehearsal']).pick")
+    pick = phone.evaluate("JSON.parse(localStorage['give-groove.pick.live']).pick")
     expect(phone.locator("#instruction")).to_contain_text("Added to the village")
     expect(other_tab.locator("#result")).to_have_text(result)
     expect(wall.locator("#town")).to_have_attribute("data-arrival", str(pick), timeout=10000)

@@ -205,15 +205,12 @@ export function shadeVillage(ctx,shot,shadeMask,outerMask){
   ctx.restore();
 }
 
-export const giftStarDuration=2300;
-export function drawGiftStar(ctx,town,atlas,age,reduced){
-  if(age<0 || age>=giftStarDuration)return;
+export function drawGiftStar(ctx,town,atlas,age,brightness,reduced){
   const reveal=smooth(part(age,0,350));
-  const fade=1-smooth(part(age,1100,giftStarDuration));
   const lift=reduced?0:13*smooth(part(age,0,880));
   ctx.save();
   ctx.translate(town.star[0],town.star[1]-7-lift);
-  ctx.globalAlpha=reveal*fade;
+  ctx.globalAlpha=reveal*brightness;
   drawTopper(ctx,atlas,0,32,27);
   ctx.restore();
 }

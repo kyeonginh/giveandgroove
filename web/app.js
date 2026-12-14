@@ -11,9 +11,13 @@ import {fields, units, summarize} from './round.js';
 const el = id => document.getElementById(id);
 const page = document.body.dataset.page;
 const guest = page === 'join';
-const rehearsal = new URLSearchParams(location.search).get('mode') === 'rehearsal';
-const room = rehearsal ? 'rehearsal' : 'live';
-const link = route => new URL(route + (rehearsal ? '?mode=rehearsal' : ''), document.baseURI).href;
+// Historic QR codes and bookmarks open the same event. Keep auth links intact.
+const url = new URL(location.href);
+if(['rehearsal','live'].includes(url.searchParams.get('mode'))){
+  url.searchParams.delete('mode');
+  history.replaceState(history.state,'',url);
+}
+const link = route => new URL(route, document.baseURI).href;
 const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const config = local ? {
   projectId:'demo-interaction-tree', apiKey:'demo-key',
@@ -21,7 +25,7 @@ const config = local ? {
 } : window.eventFirebase;
 const app = initializeApp(config, guest ? 'admission' : 'operator');
 let auth, db;
-const path = suffix => ref(db,'wall/'+room+'/'+suffix);
+const path = suffix => ref(db,'wall/live/'+suffix);
 const status = text => {
   el('status').textContent = text;
   if(guest && el('retry'))el('retry').hidden=!text;
@@ -96,7 +100,6 @@ function subscribe(user,role) {
 
 async function start(){
   if(guest && el('retry'))el('retry').onclick=()=>location.reload();
-  el('mode').textContent=rehearsal?'리허설':guest?'':'실전';
   auth=initializeAuth(app,{persistence:guest?browserLocalPersistence:browserSessionPersistence});
   db=getDatabase(app);
   if(local) {
@@ -121,8 +124,8 @@ async function start(){
 function setupEntry(user) {
   const power=el('enter'),spin=el('spin');
   const reel=createReel(el('venue'),spin,place);
-  const storageKey='give-groove.pick.'+room;
-  const welcomeKey='give-groove.opened.'+room;
+  const storageKey='give-groove.pick.live';
+  const welcomeKey='give-groove.opened.live';
   let opened=false,lightingTimer;
   let key,choice,rolling=false,pending=false,loaded=false;
   const content=el('content');
@@ -303,14 +306,10 @@ function setupAdmin(user,role){
     el('content').querySelector('h1').textContent='행사 관리 · 운영진';
   }
   document.querySelectorAll('[data-route]').forEach(a=>{a.href=link(a.dataset.route);});
-  el('switch').href=rehearsal?'admin/':'admin/?mode=rehearsal';
-  el('switch').textContent=rehearsal?'실전 열기':'리허설 열기';
   el('join-link').href=link('join/');
   el('qr').onclick=async()=>{
     await QRCode.toCanvas(el('code'),link('join/'),{width:720,margin:4,errorCorrectionLevel:'M'});
     el('download').href=el('code').toDataURL();
-    el('download').download='give-groove-'+room+'.png';
-    el('qr-modal').querySelector('h2').textContent=(rehearsal?'리허설':'실전')+' 입장 QR';
     el('qr-modal').showModal();
   };
   const limits={guests:400,sales:300,gifts:150};
@@ -371,7 +370,7 @@ function setupAdmin(user,role){
       operation(()=>set(path('control'),{...control,closed:next}));
   };
   el('reset-event').onclick=()=>{
-    if(confirm((rehearsal?'리허설':'실전 행사')+' 전체를 초기화할까요? 기존 기록을 보관하고 모든 수치를 0으로 되돌려요.')){
+    if(confirm('행사 전체를 초기화할까요? 기존 기록을 보관하고 모든 수치를 0으로 되돌려요.')){
       operation(()=>set(path('control'),{...initial,round:push(path('rounds')).key}));
     }
   };
