@@ -1,6 +1,7 @@
 // Cloudflare Pages Function. This endpoint verifies deliveries only. It has
 // no Firebase credentials and cannot change the event or initiate payments.
-const verifier = null;
+// SHA-256 fingerprint only. The original 256-bit random secret is never published.
+const verifier = 'b67c4d9909335d0abdaf6e6bbec27b99b9f07d4ccc35ddf7ad296e1a1635171d';
 const encoder = new TextEncoder();
 const maxBytes = 65536;
 
