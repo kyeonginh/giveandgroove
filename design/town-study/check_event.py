@@ -203,6 +203,10 @@ def check_preview(browser, base):
     expect(phone.locator("#content")).to_have_attribute("data-phase", "welcome")
     page.locator("#donate-tab").click()
     lever = page.locator("#lever")
+    station = page.locator(".station")
+    expect(station).to_have_attribute("data-phase", "standby")
+    expect(station.locator("#seconds")).to_have_count(0)
+    expect(station.locator(".arrows")).to_be_visible()
     window = page.locator("#lookout").bounding_box()
     overlay = wall.locator("#local-snow")
     def tap(x, y):
@@ -228,6 +232,9 @@ def check_preview(browser, base):
         expect(wall.locator("#gifts-value")).to_have_text(f"{count}회")
         page.wait_for_timeout(650)
     expect(lever).to_be_disabled()
+    expect(station).to_have_attribute("data-phase", "snow")
+    expect(station.locator(".swipe-hint")).to_be_visible()
+    expect(station.locator(".arrows")).to_be_hidden()
     # The lever alone starts light town-wide snow and lights the tree.
     for canvas in (page.locator("#lookout"), overlay):
         assert canvas.evaluate("""c => {
@@ -250,6 +257,8 @@ def check_preview(browser, base):
     tap(.19, .4)
     page.wait_for_timeout(200)
     assert snowy(.19, .4)
+    expect(station).to_have_attribute("data-phase", "snow")
+    expect(station.locator(".swipe-hint")).to_be_hidden()
     tap(.76, .69)
     tap(.76, .69)
     page.wait_for_timeout(300)
@@ -273,6 +282,7 @@ def check_preview(browser, base):
     expect(page.locator("#gifts-total")).to_have_text("1회")
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     page.locator("#gifts-minus").click()
+    expect(station).to_have_attribute("data-phase", "standby")
     page.locator("#entry-tab").click()
     for field, value in (("sales", "1건"), ("gifts", "1회")):
         page.locator("#" + field + "-plus").click()

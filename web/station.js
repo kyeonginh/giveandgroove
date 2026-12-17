@@ -163,15 +163,25 @@ export function setupStation({submit}){
     if(!tablet.hidden)snow.draw(view,age,false,lights);
     if(overlay)snow.draw(overlay,age,true);
   }
-  function travel(value){
+  const needle=el('needle');
+  function travel(value,age=0){
     station.style.setProperty('--travel',value);
-    station.style.setProperty('--tick',Math.ceil(value*15)/15);
-    const label=start==null?'15':String(Math.ceil(value*15));
-    if(el('seconds').textContent!==label)el('seconds').textContent=label;
+    // Wind continuously on the pull. On return each tooth drops, then settles
+    // before the next second. Derive position from the same clock as the snow.
+    let position=value;
+    if(start!=null&&!reduced.matches){
+      const phase=age%1000;
+      const drop=clamp((phase-783)/84);
+      const settle=clamp((phase-867)/133);
+      const step=drop<1?1.19*drop*drop*(3-2*drop):
+        1+.19*Math.cos(tau*settle)*(1-settle)**2;
+      position=1-(Math.floor(age/1000)+step)*1000/duration;
+    }
+    needle.setAttribute('transform','rotate('+(120*position-60)+')');
   }
   function status(){
     const busy=start!=null;
-    station.classList.toggle('armed',!locked);
+    station.dataset.phase=locked?'locked':busy?'snow':'standby';
     station.classList.toggle('snowing',busy);
     lever.disabled=locked||busy;
     view.tabIndex=busy?0:-1;
@@ -184,12 +194,13 @@ export function setupStation({submit}){
   }
   function clear(){
     cancelAnimationFrame(frame);
+    station.classList.remove('touched');
     start=null;snow.reset();cancel();draw();status();
   }
   function animate(now){
     const age=Math.max(0,now-start);
     if(age>=duration){clear();return;}
-    travel(1-age/duration);draw(age);
+    travel(1-age/duration,age);draw(age);
     frame=requestAnimationFrame(animate);
   }
   function release(){
@@ -203,6 +214,7 @@ export function setupStation({submit}){
     if(!visible()||start==null)return;
     const at=performance.now()-start;
     if(at>=duration)return;
+    if(!snow.target)station.classList.add('touched');
     snow.steer(x,y,at,drag);
   }
   function touch(e,drag){
