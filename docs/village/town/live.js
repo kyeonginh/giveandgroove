@@ -1,3 +1,4 @@
+import {snowEnd, strandLight, starLight} from './snow-timing.js';
 import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
 import {preparedEnding} from './prepared-ending.js?v=7';
 import {gatherTown} from './plaza-crowd.js';
@@ -8,7 +9,7 @@ import {ornaments,bulbs,donationBulbs,bulbBoost} from './tree-trimmings.js?v=3';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
 import {snowCoverMask} from './snow-cover.js';
 import {endingRoute} from './ending-route.js?v=4';
-import {streetPlan, scatterAdmissions} from './town-plan.js?v=2';
+import {streetPlan, scatterAdmissions, lightLevel} from './town-plan.js?v=2';
 import {streetLights, buildingLights, glimmer} from './festival.js?v=4';
 import {frontageReflections} from './reflections.js?v=4';
 import {pathLanterns} from './path-lanterns.js?v=3';
@@ -38,7 +39,8 @@ const treeRect=[710,250,190,260];
 // Keep all camera, snow and lighting coordinates in the original 1600 x 900 world.
 function resizeProjection(){
   const pixels=Math.min(innerWidth,innerHeight*16/9)*devicePixelRatio;
-  const width=encoder?filmWidth:Math.max(W,Math.min(3840,16*Math.round(pixels/16)));
+  const native=16*Math.round(pixels/16);
+  const width=encoder?filmWidth:preview?Math.max(800,Math.min(W,native)):Math.max(W,Math.min(3840,native));
   if(width===canvas.width)return;
   for(const context of [ctx,weather]){
     context.canvas.width=width;
@@ -97,7 +99,7 @@ function starLightAt(t){
   const age=t-burstStart;
   const remaining=clamp((stormDuration-age)/starFadeDuration);
   const brightness=starFrom+(1-starFrom)*ease(age/350);
-  return brightness*remaining*remaining*(3-2*remaining);
+  return brightness*(stormDuration===snowEnd?starLight(age):remaining*remaining*(3-2*remaining));
 }
 let lastWeather = false, dirty = true;
 let visibleStreet, drawStreetLights, drawReflections, pathLights;
@@ -254,9 +256,9 @@ function dot(x,y,r,color) {
 }
 function giftLightAt(t) {
   const age = t-burstStart;
-  const until=stormDuration===15000?stormDuration:5500;
+  const until=stormDuration===snowEnd?snowEnd:5500;
   if (!state.gifts || age >= until) return 0;
-  const fade=clamp((until-age)/2400);
+  const fade=until===snowEnd?strandLight(age):clamp((until-age)/2400);
   if (motion.matches) return .76*fade;
   const rise = giftFrom + (.86-giftFrom)*ease(age/480);
   return rise*fade;
@@ -712,7 +714,7 @@ function tick(t){
   const walking=!film && !motion.matches && state.sales>=50;
   // The Preview flurry has its own canvas. Only repaint the entire town
   // for the slower lamp shimmer, preserving full-rate arrivals and playback.
-  const lightInterval=preview && t-burstStart>1500 && t-burstStart<stormDuration-2400?95:38;
+  const lightInterval=preview && t-burstStart>1500 && t-burstStart<stormDuration-3400?95:38;
   const lightFrame=lighting && (!preview || t-lastWalkFrame>=lightInterval);
   if(dirty || moving || lightFrame || (walking && t-lastWalkFrame>=45)){
     paint(t);dirty=false;lastWalkFrame=t;
@@ -958,7 +960,7 @@ async function start(){
   layout(slots);
   visibleStreet=streetMask();
   pathLights=pathLanterns(town,images.pavement,plan);
-  if(highRes){
+  if(highRes || (preview && !encoder)){
     resizeProjection();
     if(!encoder){
       window.addEventListener('resize',resizeProjection);
@@ -1009,7 +1011,7 @@ async function start(){
         stormFrom=stormAt(performance.now());
         stormStart=performance.now();
       }
-      if(donated || first)stormDuration=event?.localSnow?15000:5800;
+      if(donated || first)stormDuration=event?.localSnow?snowEnd:5800;
       change('gifts',Math.min(totals.gifts,150),donated);
       // The station renders the same flurry in both cameras.
       if(event?.localSnow)stormStart=-Infinity;
@@ -1032,7 +1034,11 @@ async function start(){
       refreshControls();dirty=true;schedule();
       if(first && !encoder && closed)prepared.restore();
     });
-    player.treeLights={tree:town.tree,star:town.star,topper:images['brass-topper']};
+    player.treeLights={
+      tree:town.tree,star:town.star,topper:images['brass-topper'],
+      lamps:town.lamps,
+      lampPower:lamp=>lightLevel(state.sales,lamp.step)
+    };
     player.snowActors=()=>{
       const {sales,guests,gifts}=state,depth=gifts/150;
       const scene=settledFrames(depth);
@@ -1055,7 +1061,7 @@ async function start(){
         }));
     };
     if(tablet || preview){
-      const road=snowCanvas(canvas),brush=road.getContext('2d');
+      const road=snowCanvas({width:W,height:H}),brush=road.getContext('2d');
       player.lookout=()=>{
         const {sales,guests,gifts}=state,depth=gifts/150;
         const scene=settledFrames(depth);

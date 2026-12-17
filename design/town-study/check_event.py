@@ -316,7 +316,9 @@ def check_preview(browser, base):
             return pixels>500;
         }""", [x, y])
     # Releasing stops the source, leaving enough time for all flakes to land.
-    page.wait_for_timeout(2900)
+    page.wait_for_timeout(3550)
+    assert overlay.evaluate("c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v)")
+    page.wait_for_timeout(2000)
     no_snow()
     # A flurry behind the fir must disappear behind its needles, then
     # cross the same pixels in front when the landing point moves nearer.
@@ -325,7 +327,7 @@ def check_preview(browser, base):
             const data=c.getContext('2d').getImageData(x-26,y-48,52,67).data;
             let white=0;
             for(let i=0;i<data.length;i+=4)
-                if(data[i+3]>140 && data[i+2]>=data[i] && data[i]>170)white++;
+                if(data[i+3]>140 && data[i]>170 && data[i+1]>170)white++;
             return white;
         }""", [x,y]) for canvas,x,y in ((overlay,805,411),(page.locator("#lookout"),756,414))]
     tap(.505,.46)
@@ -608,17 +610,20 @@ def check_pages(browser, base, password):
     screen.wait_for_timeout(1300)
     assert in_snow(0)>2*in_snow(.65)
     aim(.80)
-    screen.wait_for_timeout(1350)
-    assert in_snow(.65)>2*in_snow(0)
     screen.wait_for_timeout(2200)
+    assert in_snow(.65)>in_snow(0)
+    screen.wait_for_timeout(4000)
     assert in_snow(.65)==in_snow(0)==0
     expect(admin.locator("#gifts")).to_have_text("1회")
     payment.locator("#add").click()
     expect(admin.locator("#sales")).to_have_text("1건")
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     expect(switch).to_be_disabled()
-    expect(snow).to_be_hidden(timeout=16000)
-    expect(clerk.locator("#state")).to_have_text("OFF")
+    expect(clerk.locator("#state")).to_have_text("OFF", timeout=11000)
+    expect(lever).to_be_disabled()
+    expect(donation.locator("#power-flag")).to_have_text("OFF")
+    expect(snow).to_be_visible()
+    expect(snow).to_be_hidden(timeout=5000)
     expect(switch).to_be_enabled()
     expect(lever).to_be_disabled()
     clerk.locator("#undo").click()

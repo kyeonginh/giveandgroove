@@ -159,3 +159,13 @@
 }
 @keyframes unlatch {0%,40%,100%{transform:none}64%{transform:translateY(32%)}84%{transform:translateY(-6%)}}
 @keyframes flip-on {0%{transform:scaleY(0)}100%{transform:scaleY(1)}}
+
+/* The stop engages at 15 seconds. Let the glass dim after the mechanism. */
+@media(prefers-reduced-motion:no-preference){
+  .station[data-phase=off] .window {transition:filter 1.3s ease-in-out}
+  .station.afterglow[data-phase=off] .window {transition:filter 2.85s .48s ease-in-out}
+  .station.afterglow .catch:before,.station.afterglow .catch:after {transition:transform .64s ease-in-out}
+  .station.afterglow :is(.meter,.lever-panel) {transition:filter 1.45s ease-in-out}
+  .station.afterglow .snow-light {transition:stroke 1.25s ease-out,filter 1.25s ease-out}
+  .station.afterglow .power-light {animation-delay:1.3s}
+}

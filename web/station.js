@@ -1,7 +1,8 @@
 import {bulbs,bulbBoost} from '../docs/village/town/tree-trimmings.js';
 import {drawGiftStar} from '../docs/village/town/ending.js';
 import {panel} from './panel.js';
-import {duration,snowField,snowOverlay} from './snow.js';
+import {duration,snowEnd,strandLight,starLight} from '../docs/village/town/snow-timing.js';
+import {snowField,snowOverlay} from './snow.js';
 import {paintLookout,treeCamera,snowDepth} from './lookout.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -11,7 +12,7 @@ const el=id=>document.getElementById(id);
 const tau=2*Math.PI;
 
 // The tablet has its own camera but shares the Screen's installed strand and star.
-function illuminate(ctx,{tree,star,topper},age,fade){
+function illuminate(ctx,{tree,star,topper},age){
   const [x,y]=tree,h=y-star[1];
   ctx.save();
   treeCamera(ctx,tree);
@@ -19,6 +20,7 @@ function illuminate(ctx,{tree,star,topper},age,fade){
   const halo=ctx.createRadialGradient(0,0,0,0,0,10);
   halo.addColorStop(0,'#fff6d4');halo.addColorStop(.22,'#ffd282cd');
   halo.addColorStop(.52,'#ffac4944');halo.addColorStop(1,'#ffa94100');
+  const fade=strandLight(age);
   const sweep=reduced.matches?1:clamp(age/1050);
   for(const [i,p] of bulbs.entries()){
     if(p.x<p.z)continue;
@@ -32,7 +34,7 @@ function illuminate(ctx,{tree,star,topper},age,fade){
     ctx.restore();
   }
   ctx.globalCompositeOperation='source-over';
-  if(age>1050&&topper?.width)drawGiftStar(ctx,{star:[0,-h]},topper,age-1050,fade,reduced.matches);
+  if(age>1050&&topper?.width)drawGiftStar(ctx,{star:[0,-h]},topper,age-1050,starLight(age),reduced.matches);
   ctx.restore();
 }
 
@@ -41,7 +43,7 @@ export function setupStation({submit,live,onPhase}){
   const station=document.querySelector('.station'),tablet=station.closest('.tablet');
   const view=el('lookout'),lever=el('lever'),zoom=el('zoom-pad');
   let snow=snowField(),masks,contact;
-  let overlay,wall,lights,gesture,start,frame,locked=true,armed=false;
+  let overlay,wall,lights,gesture,start,after,frame,locked=true,armed=false;
   const visible=()=>!tablet.hidden&&!locked;
   function refresh(){
     if(!visible()||!wall?.lookout)return;
@@ -53,7 +55,7 @@ export function setupStation({submit,live,onPhase}){
     snow.update(age);
     if(!tablet.hidden){
       snow.draw(view,age,false,masks?.tablet);
-      if(lights&&age)illuminate(view.getContext('2d'),lights,age,clamp((duration-age)/1200));
+      if(lights&&age)illuminate(view.getContext('2d'),lights,age);
     }
     if(overlay)snow.draw(overlay,age,true,masks?.wall);
   }
@@ -90,12 +92,22 @@ export function setupStation({submit,live,onPhase}){
   }
   function clear(){
     cancelAnimationFrame(frame);
-    contact=null;station.classList.remove('touched');
+    contact=after=null;station.classList.remove('touched','afterglow');
     start=null;armed=false;masks=null;live?.stop();cancel();draw();status();
   }
   function animate(now){
-    const age=Math.max(0,now-start);
-    if(age>=duration){clear();return;}
+    const age=Math.max(0,now-(start??after));
+    if(age>=snowEnd){clear();return;}
+    if(age>=duration){
+      if(start!=null){
+        after=start;start=contact=null;live?.stop();
+        station.classList.add('afterglow');
+        cancel();status();
+      }
+      draw(age);
+      frame=requestAnimationFrame(animate);
+      return;
+    }
     if(contact&&age-contact.last>=90){
       contact.last=age;
       sprinkle(contact.x,contact.y,true);
@@ -108,7 +120,7 @@ export function setupStation({submit,live,onPhase}){
     const id=live?.begin();
     if(live&&!id){cancel();return;}
     armed=false;
-    snow=snowField(id);
+    snow=snowField(id,wall.treeLights);
     start=performance.now();
     cancel();travel(1);status();
     lights=submit()===false?null:wall.treeLights;
@@ -203,6 +215,7 @@ export function setupStation({submit,live,onPhase}){
     },
     power(value){
       if(locked||start!=null||armed===value)return;
+      if(after!=null)clear();
       armed=value;
       if(!armed)cancel();
       status();

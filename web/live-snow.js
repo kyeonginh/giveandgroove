@@ -1,6 +1,7 @@
 import {onValue,set} from 'firebase/database';
 import {snowDepth} from './lookout.js';
-import {duration,snowField,snowOverlay} from './snow.js';
+import {duration,snowEnd} from '../docs/village/town/snow-timing.js';
+import {snowField,snowOverlay} from './snow.js';
 
 function stationGift(event){
   return event?.field==='gifts' && event.action==='add' && event.value===1 &&
@@ -69,7 +70,7 @@ export function snowReceiver(stage,wall,{path,now}){
   }
   function draw(){
     const age=Math.max(0,now()-active.at);
-    if(age>=duration){stop();return;}
+    if(age>=snowEnd){stop();return;}
     if(canvas.width!==town.width){
       canvas.width=town.width;canvas.height=town.height;
     }
@@ -92,11 +93,11 @@ export function snowReceiver(stage,wall,{path,now}){
   }
   return (control,summary)=>{
     const event=summary.events.findLast(e=>e.field==='gifts');
-    if(control.closed||!stationGift(event)||now()-event.at>=duration){
+    if(control.closed||!stationGift(event)||now()-event.at>=snowEnd){
       stop();return;
     }
     if(active?.id!==event.id||active.round!==control.round){
-      stop();active={...event,round:control.round};snow=snowField(event.id);processed='';
+      stop();active={...event,round:control.round};snow=snowField(event.id,wall.treeLights);processed='';
       // No coordinates means no flakes. Tree lighting is independent.
       off=onValue(path('rounds/'+control.round+'/snow'),snapshot=>replay(snapshot.val()),
         error=>console.warn('Snow coordinates unavailable',error.code));
