@@ -1,0 +1,17 @@
+body[data-page=gifts] main {max-width:1440px}
+body[data-page=gifts] header {min-height:62px;border:0}
+#content .tablet {gap:10px;margin:auto}
+#content .station-mount {width:min(100%,calc((100dvh - 134px)*4/3))}
+#content .tablet.large .station-mount {width:min(99vw,calc((100dvh - 58px)*4/3))}
+#content .tablet.large .station {box-shadow:none}
+#content #lever {display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none;transform:none}
+.donate-actions {display:flex;align-items:center;gap:14px;min-height:40px}
+#content #total {font-size:16px}
+#content .donate-actions button {font-size:14px;min-height:38px;padding:6px 13px;border:none;border-radius:21px;background:#ffffff12;box-shadow:none}
+#content .tablet.large :is(#total,#undo) {display:none}
+#receipt:empty {display:none}
+#receipt {font-size:14px;color:#f9e4bb}
+.tablet.large #receipt {position:absolute;bottom:10px;left:18px;max-width:32%}
+@media (orientation:portrait) {
+  #content .tablet:not(.large) {min-height:75svh;align-content:center}
+}

@@ -60,7 +60,19 @@ def check_rules(staff):
     denied(path + "_other", token, event)
     denied("wall/live/control", staff["idToken"], dict(round="first", gate="first", closed=True))
     assert len(data(events, staff["idToken"])) == 1
-    print("Guest, staff and duplicate-entry rules passed")
+    snow = "wall/live/rounds/first/snow"
+    packet = {"id": "snow_12345678901234567890", "trace": "930,250,500,0;"}
+    denied(snow,token)
+    denied(snow,staff["idToken"],packet)
+    gift = dict(owner=staff["localId"], field="gifts", action="add", value=1, at={".sv":"timestamp"})
+    data(events+"/"+packet["id"],staff["idToken"],gift)
+    data(snow,staff["idToken"],packet)
+    denied(snow,token,packet)
+    denied(snow,staff["idToken"],dict(packet,trace="bad"))
+    denied(snow,staff["idToken"],dict(packet,trace="0"*6001))
+    data(events+"/undo_"+packet["id"],staff["idToken"],dict(gift,action="undo",value=-1,target=packet["id"]))
+    denied(snow,staff["idToken"],packet)
+    print("Guest, staff, snow and duplicate-entry rules passed")
 
 
 def check_team(browser, base, password):
@@ -541,11 +553,38 @@ def check_pages(browser, base, password):
         expect(phone.locator(selector)).to_be_hidden()
     expect(admin.locator("#guests")).to_have_text("1명")
     expect(wall.locator("#guests-value")).to_have_text("1명")
-    donation.locator("#add").click()
+    donation.bring_to_front()
+    lever = donation.locator("#lever")
+    expect(lever).to_be_enabled(timeout=20000)
+    lever.press("Enter")
+    expect(lever).to_be_disabled()
+    expect(donation.locator("#total")).to_have_text("1회")
+    snow = wall.locator("#local-snow")
+    expect(snow).to_be_visible()
+    pad = donation.locator("#lookout").bounding_box()
+    def aim(x):
+        donation.mouse.click(pad["x"] + pad["width"]*x, pad["y"] + pad["height"]*.7)
+    def in_snow(x):
+        return snow.evaluate("""(c,x)=>{
+            const ctx=c.getContext('2d');
+            const pixels=ctx.getImageData(c.width*x,0,c.width*.35,c.height).data;
+            let n=0;
+            for(let i=3;i<pixels.length;i+=4)if(pixels[i]>145)n++;
+            return n;
+        }""",x)
+    aim(.21)
+    screen.bring_to_front()
+    screen.wait_for_timeout(1300)
+    assert in_snow(0)>2*in_snow(.65)
+    aim(.80)
+    screen.wait_for_timeout(3600)
+    assert in_snow(.65)>2*in_snow(0)
+    expect(admin.locator("#gifts")).to_have_text("1회")
     payment.locator("#add").click()
     expect(admin.locator("#sales")).to_have_text("1건")
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     donation.locator("#undo").click()
+    expect(snow).to_be_hidden()
     expect(admin.locator("#gifts")).to_have_text("0회")
     for field, limit, unit in (("sales", 300, "건"), ("gifts", 150, "회")):
         slider = admin.locator("#" + field + " + input")
@@ -580,7 +619,7 @@ def check_pages(browser, base, password):
     prepare = admin.locator("[data-command=prepare]")
     expect(prepare).to_be_disabled()
     admin.locator("#close-event").click()
-    expect(donation.locator("#add")).to_be_disabled()
+    expect(lever).to_be_disabled()
     prepare.click()
     expect(admin.locator("#film-progress")).to_be_visible(timeout=15000)
     expect(wall.locator("#prepare-still")).to_be_hidden()

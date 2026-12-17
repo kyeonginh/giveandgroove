@@ -7,6 +7,8 @@ import QRCode from 'qrcode';
 import {acceptEventLink} from '../docs/event-link.js';
 import {entryHttp} from './entry-http.js';
 import {setupEntry} from './entry.js';
+import {setupStation} from './station.js';
+import {snowSender,snowReceiver,villageEvent} from './live-snow.js';
 import {fields, units, summarize} from './round.js';
 
 const el = id => document.getElementById(id);
@@ -178,7 +180,7 @@ async function start(){
     connectDatabaseEmulator(db,location.hostname,9000);
   }
   // Pause retries on a known outage. Resume immediately instead of waiting out backoff.
-  if(page==='screen' || page==='admin'){
+  if(page==='screen' || page==='admin' || page==='gifts'){
     window.addEventListener('offline',()=>goOffline(db));
     window.addEventListener('online',()=>goOnline(db));
     window.addEventListener('pageshow',()=>{if(navigator.onLine && !connected)goOnline(db);});
@@ -198,22 +200,78 @@ async function record(field,value,action='add',target) {
   await set(dest,{field,value,action,owner:auth.currentUser.uid,at:serverTimestamp(),...(target?{target}:{})});
 }
 
+function setupDonate(user){
+  const village=el('village'),receipt=el('receipt');
+  let wall,applied,round,current,saving=false,lightTree;
+  const pending='위치 연동 대기 중입니다. 송출 화면에는 마을 전체에만 눈이 내려요.';
+  const live=snowSender({
+    begin(){
+      if(!summary || !canWrite() || saving)return;
+      current='snow_'+push(path(eventPath())).key;
+      lightTree=summary.totals.gifts<150;
+      return {id:current,dest:path('rounds/'+control.round+'/snow')};
+    },
+    online:()=>connected&&!control.closed,
+    fail(){receipt.textContent='눈 위치 전송이 중단됐어요. 기부 횟수는 다시 입력하지 마세요.';}
+  });
+  const station=setupStation({live,submit(){
+    const id=current;
+    status('');receipt.textContent='';saving=true;
+    set(path(eventPath()+id),{field:'gifts',action:'add',value:1,owner:user.uid,at:serverTimestamp()})
+      .catch(error=>{
+        if(current===id){station.clear();fail(error,'기부 기록');}
+      }).finally(()=>{saving=false;render();});
+    return lightTree;
+  }});
+  village.onload=async()=>{
+    wall=await village.contentWindow.villageWall;
+    if(!wall?.lookout){status('마을을 불러오지 못했어요. 새로고침해 주세요.');return;}
+    station.attach(null,wall);render();
+  };
+  village.src='village/town/?wall=1&station=1&v=1';
+  return ()=>{
+    if(round!==control?.round){
+      round=control?.round;current=applied=null;station.clear();
+      const checked=round;
+      if(checked)once(path('rounds/'+checked+'/snow')).catch(()=>{
+        if(checked===round&&!control.closed&&!receipt.textContent)receipt.textContent=pending;
+      });
+    }
+    const locked=!wall||!summary||!canWrite();
+    if(locked){station.lock(true);return;}
+    if(applied!==summary){
+      const last=summary.events.findLast(e=>e.field==='gifts');
+      if(current && last?.id!==current){
+        station.clear();current=null;
+      }
+      wall.sync(summary.totals,summary.picks,!applied,villageEvent(summary),round,summary.joins);
+      applied=summary;
+      station.refresh();
+    }
+    station.lock(false);
+    el('undo').disabled||=saving;
+  };
+}
+
 function setupStaff(user){
   const add=el('add'),undo=el('undo');
   let previous,lastRound;
-  add.textContent=fields[page]+' +1'+units[page];
+  const donate=page==='gifts'?setupDonate(user):null;
+  if(add)add.textContent=fields[page]+' +1'+units[page];
   render=()=>{
     const total=summary?.totals[page] || 0;
     el('total').textContent=total+units[page];
     previous=summary?.events.findLast(e=>e.field===page && (e.action==='set' || (e.owner===user.uid && e.action==='add' && e.value===1)));
     if(previous?.action==='set')previous=null;
-    add.disabled=!summary || !canWrite();
-    undo.disabled=add.disabled || !previous || !total || summary.undone.has(previous.id);
+    const disabled=!summary || !canWrite();
+    if(add)add.disabled=disabled;
+    undo.disabled=disabled || !previous || !total || summary.undone.has(previous.id);
     if(lastRound!==control?.round || el('receipt').textContent==='행사가 마감됐어요.')el('receipt').textContent='';
     lastRound=control?.round;
     if(control?.closed)el('receipt').textContent='행사가 마감됐어요.';
+    donate?.();
   };
-  add.onclick=()=>operation(async()=>{
+  if(add)add.onclick=()=>operation(async()=>{
     await record(page,1);
     el('receipt').textContent=fields[page]+' 1'+units[page]+' 기록 완료';
     await new Promise(resolve=>setTimeout(resolve,650));
@@ -385,7 +443,7 @@ function setupAdmin(user,role){
 function setupScreen(){
   const frame=el('wall');
   const id=push(path('display')).key;
-  let wall,applied,previousRound,lastCommand,wasClosed,wakeLock,reportTimer;
+  let wall,receiveSnow,applied,previousRound,lastCommand,wasClosed,wakeLock,reportTimer;
   let nextPreview=0,reporting=false,hasPreview=false;
   async function keepAwake(){
     if(document.hidden || !navigator.wakeLock || (wakeLock && !wakeLock.released))return;
@@ -432,7 +490,8 @@ function setupScreen(){
     const first=previousRound!==control.round;
     if(wasClosed && !control.closed)wall.clearFilm();
     wasClosed=control.closed;
-    wall.sync(summary.totals,summary.picks,first,summary.events.at(-1),control.round,summary.joins,control.closed);
+    wall.sync(summary.totals,summary.picks,first,villageEvent(summary),control.round,summary.joins,control.closed);
+    receiveSnow(control,summary);
     previousRound=control.round;
     applied=summary;
     if(first)nextPreview=0;
@@ -441,9 +500,10 @@ function setupScreen(){
   frame.onload=async()=>{
     wall=await frame.contentWindow.villageWall;
     if(!wall)return;
+    receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1';
+  frame.src='village/town/?wall=1&v=62';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||

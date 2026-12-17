@@ -28,7 +28,8 @@ const starStudy=studyCue(query.get('star'));
 const projection=query.has('wall');
 const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : villageHistory();
 const encoder=projection && query.has('encoder');
-const highRes=projection && !query.has('preview');
+const tablet=projection && query.has('station');
+const highRes=projection && !tablet && !query.has('preview');
 const filmWidth=highRes ? (query.has('uhd') ? 3840 : 1920) : 1280;
 let detail=false;
 const treeRect=[710,250,190,260];
@@ -699,7 +700,7 @@ function snowfall(t) {
   lastWeather=Boolean(storm || drift || sparkle);
   return lastWeather;
 }
-function schedule(){if(!encoder && town && !frame && !prepared.busy)frame=requestAnimationFrame(tick);}
+function schedule(){if(!tablet && !encoder && town && !frame && !prepared.busy)frame=requestAnimationFrame(tick);}
 function tick(t){
   frame=0;
   if(prepared.busy)return;
@@ -965,7 +966,7 @@ async function start(){
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){
-    const {assignPlots,wallPlayer}=await import('./wall.js?v=3');
+    const {assignPlots,wallPlayer}=await import('./wall.js?v=4');
     let layoutKey;
     const player=wallPlayer((totals,picks,first,event,round,joins=[],closed=false)=>{
       const key=JSON.stringify([round,totals,picks]);
@@ -1000,17 +1001,17 @@ async function start(){
         stormFrom=stormAt(performance.now());
         stormStart=performance.now();
       }
-      if(query.has('preview') && (donated || first))stormDuration=event?.localSnow?15000:5800;
+      if(donated || first)stormDuration=event?.localSnow?15000:5800;
       change('gifts',Math.min(totals.gifts,150),donated);
-      // The Preview station draws its own flurry at the chosen point.
-      if(query.has('preview') && event?.localSnow)stormStart=-Infinity;
+      // The station renders the same flurry in both cameras.
+      if(event?.localSnow)stormStart=-Infinity;
       if(resetLayout){
         cancelFlights();arrivals=[];highlightUntil=-Infinity;
       }else{
         if(previousSales!==state.sales || previousGifts!==state.gifts){
           for(const effect of flights.values())effect.refresh();
         }
-        if(added && arrivals.length){
+        if(!tablet && added && arrivals.length){
           if(!motion.matches && flightLayer.animate && !encoder){
             for(let i=prior;i<picks.length;i++)queueFlight(i);
           }else if(event?.action==='join')highlightUntil=(arrivals.at(-1)??-Infinity)+arrivalDuration;
@@ -1023,10 +1024,30 @@ async function start(){
       refreshControls();dirty=true;schedule();
       if(first && !encoder && closed)prepared.restore();
     });
-    if(query.has('preview')){
-      // Only redraw the station when the simulated village changes.
+    player.treeLights={tree:town.tree,star:town.star,topper:images['brass-topper']};
+    player.snowActors=()=>{
+      const {sales,guests,gifts}=state,depth=gifts/150;
+      const scene=settledFrames(depth);
+      return sorted.filter(b=>b.kind||b.index<guests).map(b=>({
+          p:b.p,
+          paint(c,mask=false){
+            if(b.kind==='tree'){
+              if(detail)c.drawImage(scene['tree-occlusion'],...treeRect);
+              else c.drawImage(scene['tree-occlusion'],...treeRect,...treeRect);
+              const n=donationBulbs(gifts);
+              if(n && !mask){
+                c.globalCompositeOperation='lighter';
+                c.globalAlpha=.62;
+                c.drawImage(treeUplight(n),...town.treeGlowOrigin);
+              }
+            }else if(b.kind==='plaza')drawPlazaPiece(c,b.piece,route,depth,sales>0);
+            else if(b.kind==='stone')drawBedFaces(c,b.stone.faces,route,depth);
+            else drawShop(c,b,scene,mask?0:sales,0);
+          }
+        }));
+    };
+    if(tablet || query.has('preview')){
       const road=snowCanvas(canvas),brush=road.getContext('2d');
-      player.treeLights={tree:town.tree,star:town.star,topper:images['brass-topper']};
       player.lookout=()=>{
         const {sales,guests,gifts}=state,depth=gifts/150;
         const scene=settledFrames(depth);
@@ -1036,22 +1057,7 @@ async function start(){
         drawReflections(brush,sales,guests,depth);
         pathLights.lanterns(brush,sales);
         drawStreetLights(brush,sales);
-        const actors=sorted.filter(b=>b.kind||b.index<guests).map(b=>({
-          p:b.p,
-          paint(c){
-            if(b.kind==='tree'){
-              c.drawImage(scene['tree-occlusion'],...treeRect,...treeRect);
-              const n=donationBulbs(gifts);
-              if(n){
-                c.globalCompositeOperation='lighter';
-                c.globalAlpha=.62;
-                c.drawImage(treeUplight(n),...town.treeGlowOrigin);
-              }
-            }else if(b.kind==='plaza')drawPlazaPiece(c,b.piece,route,depth,sales>0);
-            else if(b.kind==='stone')drawBedFaces(c,b.stone.faces,route,depth);
-            else drawShop(c,b,scene,sales,0);
-          }
-        }));
+        const actors=player.snowActors();
         return {road,actors};
       };
     }

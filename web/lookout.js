@@ -49,28 +49,29 @@ export function treeCamera(ctx,[x,y]){
 
 // Store the ground depth of the nearest solid sprite at each pixel. Build once
 // per scene change, so flakes only need a lookup as they pass a roof or branch.
-export function snowDepth(actors,tree){
+export function snowDepth(actors,tree,view='both'){
   function canvas(width,height){
     const c=document.createElement('canvas');
     c.width=width;c.height=height;
     return c.getContext('2d',{willReadFrequently:true});
   }
-  const tablet=canvas(1500,1000),wall=canvas(1600,900);
+  const tablet=view!=='wall'&&canvas(1500,1000),wall=view!=='tablet'&&canvas(1600,900);
   const tile=canvas(144,144),fir=canvas(200,260);
-  wall.translate(800,450);wall.scale(1.22,1.22);wall.translate(-800,-450);
+  if(wall)wall.setTransform(1.22,0,0,1.22,-176,-99);
   for(const {p,paint} of actors){
     const [x,y]=p;
     const stamp=x===tree[0]&&y===tree[1]?fir:tile;
     const {width,height}=stamp.canvas;
     const left=x-width/2,top=y-height+38;
     stamp.clearRect(0,0,width,height);
-    stamp.save();stamp.translate(-left,-top);paint(stamp);stamp.restore();
+    stamp.save();stamp.translate(-left,-top);paint(stamp,true);stamp.restore();
     stamp.save();
     stamp.globalCompositeOperation='source-in';
     stamp.fillStyle='rgb('+Math.round(y*255/900)+' 0 0)';
     stamp.fillRect(0,0,width,height);
     stamp.restore();
-    wall.drawImage(stamp.canvas,left,top);
+    if(wall)wall.drawImage(stamp.canvas,left,top);
+    if(!tablet)continue;
     tablet.save();
     treeCamera(tablet,p);
     tablet.drawImage(stamp.canvas,left-x,top-y);
@@ -86,5 +87,5 @@ export function snowDepth(actors,tree){
       return data[i+3]>175 && data[i]*900/255>depth+2;
     };
   }
-  return {tablet:sampler(tablet),wall:sampler(wall)};
+  return {tablet:tablet&&sampler(tablet),wall:wall&&sampler(wall)};
 }

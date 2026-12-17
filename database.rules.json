@@ -50,6 +50,20 @@
         },
         "rounds": {
           "$round": {
+            "snow": {
+              ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager' || root.child('roles').child(auth.uid).val() === 'staff' || root.child('roles').child(auth.uid).val() === 'display')",
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager' || root.child('roles').child(auth.uid).val() === 'staff') && newData.exists() && ((root.child('wall').child($room).child('control').child('round').val() === $round || (!root.child('wall').child($room).child('control').exists() && $round === 'first')) && root.child('wall').child($room).child('control').child('closed').val() !== true) && data.parent().child('events').child(newData.child('id').val()).child('owner').val() === auth.uid && data.parent().child('events').child(newData.child('id').val()).child('field').val() === 'gifts' && data.parent().child('events').child(newData.child('id').val()).child('action').val() === 'add' && data.parent().child('events').child(newData.child('id').val()).child('value').val() === 1 && data.parent().child('events').child(newData.child('id').val()).child('at').val() + 15000 >= now && !data.parent().child('events').child('undo_'+newData.child('id').val()).exists()",
+              ".validate": "newData.hasChildren(['id','trace'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val().matches(/^snow_[-_A-Za-z0-9]{20}$/)"
+              },
+              "trace": {
+                ".validate": "newData.isString() && newData.val().length <= 6000 && newData.val().matches(/^[0-9,;]+$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
             "events": {
               ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (root.child('roles').child(auth.uid).val() === 'admin' || root.child('roles').child(auth.uid).val() === 'manager' || root.child('roles').child(auth.uid).val() === 'staff' || root.child('roles').child(auth.uid).val() === 'display')",
               "$id": {

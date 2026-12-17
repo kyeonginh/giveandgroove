@@ -43,7 +43,11 @@ export function wallPlayer(sync){
   }
   function preview(){
     if(watching() && video.readyState>=2)draw(video);
-    else {draw(byId('town'));draw(byId('weather'));}
+    else {
+      draw(byId('town'));draw(byId('weather'));
+      const snow=byId('local-snow');
+      if(snow&&!snow.hidden)draw(snow);
+    }
     return thumbnail.toDataURL('image/jpeg',.67);
   }
   function report(){
