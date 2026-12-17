@@ -25,6 +25,29 @@ test('only authenticated requests with matching delivery IDs',async()=>{
   assert.equal((await send(event,{body:'x'.repeat(65537)})).status,413);
   assert.equal((await send(event,{body:'{'})).status,400);
 });
+test('service alias requires a separate password and never exposes it',async()=>{
+  const inspect=(email,password)=>onRequest({
+    request:new Request('https://example.invalid/webhooks/payments',{method:'HEAD'}),
+    env:{...env,WALL_STAFF_EMAIL:email,WALL_STAFF_PASSWORD:password}
+  }).then(res=>res.headers.get('X-Giveandgroove-Wall'));
+  assert.equal(await inspect('wall_staff',''),'pending');
+  assert.equal(await inspect('wall_staff','wall_staff'),'invalid');
+  assert.equal(await inspect('not-an-email',key),'invalid');
+  assert.equal(await inspect('wall_staff',key),'configured');
+  assert.equal(await inspect('other@example.com',key),'configured');
+  const request=new Request('https://example.invalid/webhooks/payments',
+    {method:'POST',headers,body:JSON.stringify(event)});
+  let attempted=false;
+  const res=await receive(request,{...env,WALL_STAFF_EMAIL:'wall_staff',WALL_STAFF_PASSWORD:key},
+    async (url,options)=>{
+      attempted=JSON.parse(options.body).email==='wall_staff@giveandgroove.invalid';
+      return new Response(null,{status:400});
+    });
+  assert.equal(attempted,true);
+  assert.equal(res.status,429);
+  assert.deepEqual(await res.json(),{result:'pending'});
+});
+
 test('ask for retry when staff is missing and skip refunds and free sales',async()=>{
   const result = await send();
   assert.equal(result.status,429);

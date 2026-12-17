@@ -4,8 +4,20 @@ const signIn = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPas
 const database = 'https://interaction-tree-default-rtdb.asia-southeast1.firebasedatabase.app';
 const encoder = new TextEncoder();
 
-export function configured(env) {
-  return Boolean(env.WALL_STAFF_EMAIL?.trim() && env.WALL_STAFF_PASSWORD);
+// The unattended receiver uses a non-deliverable Firebase login. Only
+// this specific service alias is accepted in place of a full email address.
+function staffEmail(env) {
+  const id = env.WALL_STAFF_EMAIL?.trim();
+  return id === 'wall_staff' ? 'wall_staff@giveandgroove.invalid' : id;
+}
+
+export function configuration(env) {
+  const email = staffEmail(env);
+  const password = env.WALL_STAFF_PASSWORD;
+  if (!email || !password) return 'pending';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password.trim() ||
+      [email, email.split('@')[0]].includes(password.trim())) return 'invalid';
+  return 'configured';
 }
 
 async function paymentId(sid, pid) {
@@ -32,7 +44,7 @@ async function json(result) {
 // share in-flight requests between Cloudflare request contexts.
 let session;
 async function staff(env, send) {
-  const email = env.WALL_STAFF_EMAIL.trim();
+  const email = staffEmail(env);
   if (session?.email === email && session.until > Date.now()) return session;
   const login = await json(await send(signIn, {
     method:'POST', headers:{'Content-Type':'application/json'},
@@ -52,7 +64,7 @@ export async function recordSale(env, event, transport=fetch) {
   const end = env.PAYHERE_END ? Date.parse(env.PAYHERE_END) : Infinity;
   if (!(start < end)) throw new Error('Invalid payment window');
   if (paid < start || paid >= end) return 'inactive';
-  if (!configured(env)) throw new Error('Missing staff credentials');
+  if (configuration(env) !== 'configured') throw new Error('Missing staff credentials');
 
   const controller = new AbortController();
   const timer = setTimeout(()=>controller.abort(), 8000);

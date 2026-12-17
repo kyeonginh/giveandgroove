@@ -1,4 +1,4 @@
-import {configured, recordSale} from '../../server/wall-sales.js';
+import {configuration, recordSale} from '../../server/wall-sales.js';
 
 // SHA-256 fingerprint only. The original 256-bit random secret is never published.
 const verifier = 'b67c4d9909335d0abdaf6e6bbec27b99b9f07d4ccc35ddf7ad296e1a1635171d';
@@ -47,7 +47,7 @@ async function readPayload(request) {
 export async function receive(request, env, transport) {
   const digest = env.PAYHERE_WEBHOOK_SHA256 ?? verifier;
   if (request.method !== 'POST') return response(405, 'post_only', {Allow:'POST',
-    'X-Giveandgroove-Wall':configured(env) ? 'configured' : 'pending'});
+    'X-Giveandgroove-Wall':configuration(env)});
   const key = request.headers.get('X-Payhere-Webhook-Key');
   if (!key || key.includes(',')) return response(401, 'unauthorized');
   // Payhere generates its key only after registration. Ask for a retry

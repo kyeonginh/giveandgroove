@@ -30,10 +30,10 @@
 
 [Pages 수신 함수](functions/webhooks/payments.js)는 조이양조 앱의 `payment.status_changed` 알림을 `https://giveandgroove.pages.dev/webhooks/payments`에서 받습니다. 페이히어 검증 키의 SHA-256 지문을 확인하고, 0원 초과 승인마다 현재 회차의 결제를 1건 올립니다. 같은 매장과 결제 ID는 한 번만 기록합니다. 환불은 누적 건수를 차감하지 않습니다. 집계 마감 중에는 기록하지 않습니다. 자동 집계 중에는 같은 결제를 수동으로 입력하지 마세요.
 
-1. 마을에서 결제 연동 전용 계정을 가입하고 총관리자가 스태프(`staff`)로 승인합니다. 다른 권한의 계정은 수신 함수에서 거부합니다.
-2. Cloudflare Pages의 giveandgroove 프로젝트에서 Settings → Variables and Secrets → Production에 `WALL_STAFF_EMAIL`과 `WALL_STAFF_PASSWORD`를 각각 Secret으로 저장하고 main을 다시 배포합니다. Preview에는 운영 정보를 넣지 않습니다. 검증 키 교체 시 `PAYHERE_WEBHOOK_SHA256`에 새 지문(소문자 64자리)을 설정합니다.
+1. 자동 수신 전용 Firebase 로그인 `wall_staff`는 내부적으로 `wall_staff@giveandgroove.invalid`를 사용합니다. 메일을 받지 않는 계정이므로 Firebase 관리자가 Authentication의 UID를 확인하고 Realtime Database의 `roles/<UID>`에 문자열 `staff`를 한 번 설정합니다. 수신 함수는 다른 역할을 거부합니다.
+2. Cloudflare Pages의 giveandgroove 프로젝트에서 Settings → Variables and Secrets → Production에 `WALL_STAFF_EMAIL`과 `WALL_STAFF_PASSWORD`를 각각 Secret으로 저장하고 main을 다시 배포합니다. 첫 값은 `wall_staff` 또는 기존 스태프 이메일, 둘째 값은 해당 Firebase 계정의 별도 비밀번호입니다. Preview에는 운영 정보를 넣지 않습니다. 검증 키 교체 시 `PAYHERE_WEBHOOK_SHA256`에 새 지문(소문자 64자리)을 설정합니다.
 3. 기본 범위는 연결된 앱의 전체 매장과 열린 현재 회차입니다. 단말기 구분은 없습니다. 일반 영업과 분리해야 한다면 활성화 전에 `PAYHERE_SID`(매장), `PAYHERE_START` 이상, `PAYHERE_END` 미만(시차 포함 ISO 8601 승인 시각), `WALL_ROUND`(회차)으로 제한합니다. 전체 초기화 이전 승인은 새 회차에 넣지 않습니다.
-4. `curl -I https://giveandgroove.pages.dev/webhooks/payments`는 POST 전용이라 405입니다. `X-Giveandgroove-Wall: configured`는 두 설정값이 있다는 뜻이며 로그인 성공을 보장하지 않습니다. 설정 누락이나 기록 실패는 429로 재전송을 요청합니다. 공급자 재시도 기한이 지난 건은 자동 복구되지 않습니다.
+4. `curl -I https://giveandgroove.pages.dev/webhooks/payments`는 POST 전용이라 405입니다. `X-Giveandgroove-Wall: configured`는 두 설정값의 형식 검사를 통과했다는 뜻이며 로그인 성공을 보장하지 않습니다. `invalid`는 이메일 형식이나 비밀번호 설정 오류, `pending`은 설정 누락을 뜻합니다. 설정 오류나 기록 실패는 429로 재전송을 요청합니다. 공급자 재시도 기한이 지난 건은 자동 복구되지 않습니다.
 
 실제 결제 없이 독립된 로컬 에뮬레이터에서 검증할 수 있습니다.
 
