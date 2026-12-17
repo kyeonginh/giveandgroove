@@ -330,6 +330,9 @@ def check_preview(browser, base):
                 if(data[i+3]>140 && data[i]>170 && data[i+1]>170)white++;
             return white;
         }""", [x,y]) for canvas,x,y in ((overlay,805,411),(page.locator("#lookout"),756,414))]
+    # Warm snow and the stationary strand now share colours. Measure only
+    # additional bright pixels above the no-snow baseline in each camera.
+    bulbs=flakes_on_fir()
     tap(.505,.46)
     page.wait_for_timeout(850)
     behind=flakes_on_fir()
@@ -338,7 +341,7 @@ def check_preview(browser, base):
     page.wait_for_timeout(3500)
     page.mouse.up()
     front=flakes_on_fir()
-    assert all(a < b*.4 and b>150 for a,b in zip(behind,front)), (behind,front)
+    assert all(a-lit < (b-lit)*.4 and b-lit>150 for a,b,lit in zip(behind,front,bulbs)), (bulbs,behind,front)
     expect(page.locator("#gifts-total")).to_have_text("1회")
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     page.locator("#gifts-minus").click()
