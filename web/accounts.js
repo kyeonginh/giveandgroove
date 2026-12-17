@@ -8,11 +8,11 @@ const el=id=>document.getElementById(id);
 const names={staff:'스태프',display:'송출 담당',manager:'운영진',admin:'총관리자'};
 const screens={
   admin:['admin','manager'],screen:['admin','display'],
-  gifts:['admin','manager','staff'],sales:['admin','manager','staff']
+  staff:['admin','manager','staff'],gifts:['admin','manager','staff'],sales:['admin','manager','staff']
 };
 const routes={
   admin:['admin/','행사 관리'],screen:['screen/','송출 화면'],
-  gifts:['donate/','기부 기록'],sales:['payment/','결제 기록']
+  staff:['staff/','기부 전원'],gifts:['donate/','기부 기록'],sales:['payment/','결제 기록']
 };
 
 function button(text,action,style=''){

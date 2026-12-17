@@ -148,8 +148,19 @@ function subscribe(user,role) {
   el('content').hidden=false;
   if(page==='admin') setupAdmin(user,role);
   else if(page==='screen') setupScreen();
+  else if(page==='gifts')render=setupDonate(user);
   else setupStaff(user);
-  onValue(ref(db,'.info/serverTimeOffset'),s=>{clockOffset=s.val()||0;});
+  if(page==='gifts'||page==='staff'){
+    const draw=render;
+    let timer;
+    render=()=>{
+      clearTimeout(timer);
+      const state=powerState();
+      draw(state);
+      if(state.until)timer=setTimeout(render,Math.max(10,state.until-now()));
+    };
+  }
+  onValue(ref(db,'.info/serverTimeOffset'),s=>{clockOffset=s.val()||0;render();});
   onValue(ref(db,'.info/connected'),s=>{
     connected=s.val();
     el('connection').textContent=connected ? '● 연결됨' : '재연결 중…';
@@ -162,6 +173,7 @@ function subscribe(user,role) {
     if(!changed){render();return;}
     unsubscribe?.();
     summary=null;
+    if(page==='staff'||page==='gifts')watchPower();
     render();
     unsubscribe=onValue(path(eventPath()),snapshot=>{
       summary=summarize(snapshot.val());
@@ -171,7 +183,7 @@ function subscribe(user,role) {
 }
 
 async function start(){
-  const app = initializeApp(config, guest ? 'admission' : 'operator');
+  const app = initializeApp(config, guest ? 'admission' : page==='staff' ? 'power' : 'operator');
   if(guest && el('retry'))el('retry').onclick=()=>location.reload();
   auth=initializeAuth(app,{persistence:guest?browserLocalPersistence:browserSessionPersistence});
   db=getDatabase(app);
@@ -180,7 +192,7 @@ async function start(){
     connectDatabaseEmulator(db,location.hostname,9000);
   }
   // Pause retries on a known outage. Resume immediately instead of waiting out backoff.
-  if(page==='screen' || page==='admin' || page==='gifts'){
+  if(page==='screen' || page==='admin' || page==='gifts' || page==='staff'){
     window.addEventListener('offline',()=>goOffline(db));
     window.addEventListener('online',()=>goOnline(db));
     window.addEventListener('pageshow',()=>{if(navigator.onLine && !connected)goOnline(db);});
@@ -200,14 +212,34 @@ async function record(field,value,action='add',target) {
   await set(dest,{field,value,action,owner:auth.currentUser.uid,at:serverTimestamp(),...(target?{target}:{})});
 }
 
+// A grant and its immutable donation share a key. A second tablet cannot
+// consume the same grant, even after an undo, a refresh or a lost connection.
+let power,unwatchPower,powerFailed;
+const powerPath=()=>path('rounds/'+control.round+'/power');
+function watchPower(){
+  unwatchPower?.();
+  power=undefined;powerFailed=false;
+  unwatchPower=onValue(powerPath(),snapshot=>{
+    power=snapshot.val();render();
+  },()=>{powerFailed=true;render();});
+}
+function powerState(){
+  if(!connected||!summary||control.closed||power===undefined)return {phase:'locked'};
+  if(!power?.on||summary.undone.has(power.id))return {phase:'off'};
+  const event=summary.events.findLast(e=>e.id===power.id);
+  const until=event?event.at+15000:power.at+60000;
+  if(until<=now())return {phase:'off'};
+  return {phase:event?'snow':'standby',until};
+}
+
 function setupDonate(user){
   const village=el('village'),receipt=el('receipt');
   let wall,applied,round,current,saving=false,lightTree;
   const pending='위치 연동 대기 중입니다. 송출 화면에는 마을 전체에만 눈이 내려요.';
   const live=snowSender({
     begin(){
-      if(!summary || !canWrite() || saving)return;
-      current='snow_'+push(path(eventPath())).key;
+      if(powerState().phase!=='standby'||saving)return;
+      current=power.id;
       lightTree=summary.totals.gifts<150;
       return {id:current,dest:path('rounds/'+control.round+'/snow')};
     },
@@ -219,7 +251,8 @@ function setupDonate(user){
     status('');receipt.textContent='';saving=true;
     set(path(eventPath()+id),{field:'gifts',action:'add',value:1,owner:user.uid,at:serverTimestamp()})
       .catch(error=>{
-        if(current===id){station.clear();fail(error,'기부 기록');}
+        if(current===id)station.clear();
+        fail(error,'기부 기록');
       }).finally(()=>{saving=false;render();});
     return lightTree;
   }});
@@ -229,14 +262,19 @@ function setupDonate(user){
     station.attach(null,wall);render();
   };
   village.src='village/town/?wall=1&station=1&v=1';
-  return ()=>{
+  return ({phase})=>{
+    el('total').textContent=(summary?.totals.gifts||0)+'회';
     if(round!==control?.round){
+      receipt.textContent='';
       round=control?.round;current=applied=null;station.clear();
       const checked=round;
       if(checked)once(path('rounds/'+checked+'/snow')).catch(()=>{
-        if(checked===round&&!control.closed&&!receipt.textContent)receipt.textContent=pending;
+        if(checked===round&&!control.closed&&!powerFailed&&!receipt.textContent)receipt.textContent=pending;
       });
     }
+    if(control?.closed)receipt.textContent='행사가 마감됐어요.';
+    else if(powerFailed)receipt.textContent='직원 전원 연결 대기 중';
+    else if(receipt.textContent==='행사가 마감됐어요.')receipt.textContent='';
     const locked=!wall||!summary||!canWrite();
     if(locked){station.lock(true);return;}
     if(applied!==summary){
@@ -248,20 +286,31 @@ function setupDonate(user){
       applied=summary;
       station.refresh();
     }
+    if(current && power?.id!==current){
+      station.clear();current=null;
+    }
     station.lock(false);
-    el('undo').disabled||=saving;
+    station.power(phase==='standby');
   };
 }
 
 function setupStaff(user){
   const add=el('add'),undo=el('undo');
   let previous,lastRound;
-  const donate=page==='gifts'?setupDonate(user):null;
-  if(add)add.textContent=fields[page]+' +1'+units[page];
-  render=()=>{
-    const total=summary?.totals[page] || 0;
-    el('total').textContent=total+units[page];
-    previous=summary?.events.findLast(e=>e.field===page && (e.action==='set' || (e.owner===user.uid && e.action==='add' && e.value===1)));
+  const button=el('power'),field=button?'gifts':page;
+  if(button)button.onclick=()=>{
+    const {phase}=powerState();
+    if(!canWrite()||!['off','standby'].includes(phase))return;
+    const on=phase==='off';
+    const id=on?'snow_'+push(path(eventPath())).key:power.id;
+    el('receipt').textContent='';
+    operation(()=>set(powerPath(),{id,on,owner:user.uid,at:serverTimestamp()}));
+  };
+  if(add)add.textContent=fields[field]+' +1'+units[field];
+  render=({phase}={})=>{
+    const total=summary?.totals[field] || 0;
+    el('total').textContent=total+units[field];
+    previous=summary?.events.findLast(e=>e.field===field && (e.action==='set' || (e.owner===user.uid && e.action==='add' && e.value===1)));
     if(previous?.action==='set')previous=null;
     const disabled=!summary || !canWrite();
     if(add)add.disabled=disabled;
@@ -269,18 +318,27 @@ function setupStaff(user){
     if(lastRound!==control?.round || el('receipt').textContent==='행사가 마감됐어요.')el('receipt').textContent='';
     lastRound=control?.round;
     if(control?.closed)el('receipt').textContent='행사가 마감됐어요.';
-    donate?.();
+    if(button){
+      const on=phase==='standby'||phase==='snow';
+      button.disabled=disabled||phase==='locked'||phase==='snow';
+      button.setAttribute('aria-pressed',String(on));
+      el('state').textContent=on?'ON':'OFF';
+      el('action').textContent=phase==='snow'?'눈 내리는 중':phase==='standby'?'전원 끄기':'전원 켜기';
+      el('hint').textContent=control?.closed?'행사 마감':powerFailed?'Firebase 전원 규칙을 게시해 주세요.':
+        phase==='locked'?'전원 연결 중…':phase==='snow'?'15초가 지나면 자동으로 꺼져요.':
+        phase==='standby'?'60초 안에 아이패드 레버를 내려 주세요.':'한 번 켜면 한 명이 사용할 수 있어요.';
+    }
   };
   if(add)add.onclick=()=>operation(async()=>{
-    await record(page,1);
-    el('receipt').textContent=fields[page]+' 1'+units[page]+' 기록 완료';
+    await record(field,1);
+    el('receipt').textContent=fields[field]+' 1'+units[field]+' 기록 완료';
     await new Promise(resolve=>setTimeout(resolve,650));
   });
   undo.onclick=()=>{
     if(!previous || !confirm('내 직전 입력을 취소할까요?'))return;
     const target=previous.id;
     operation(async()=>{
-      await record(page,-1,'undo',target);
+      await record(field,-1,'undo',target);
       el('receipt').textContent='직전 입력을 취소했어요.';
     });
   };

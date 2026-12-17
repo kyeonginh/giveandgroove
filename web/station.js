@@ -36,12 +36,12 @@ function illuminate(ctx,{tree,star,topper},age,fade){
   ctx.restore();
 }
 
-export function setupStation({submit,live}){
+export function setupStation({submit,live,onPhase}){
   document.querySelector('.station-mount').innerHTML=panel;
   const station=document.querySelector('.station'),tablet=station.closest('.tablet');
   const view=el('lookout'),lever=el('lever'),zoom=el('zoom-pad');
   let snow=snowField(),masks;
-  let overlay,wall,lights,gesture,start,frame,locked=true;
+  let overlay,wall,lights,gesture,start,frame,locked=true,armed=false;
   const visible=()=>!tablet.hidden&&!locked;
   function refresh(){
     if(!visible()||!wall?.lookout)return;
@@ -75,12 +75,13 @@ export function setupStation({submit,live}){
   }
   function status(){
     const busy=start!=null;
-    station.dataset.phase=locked?'locked':busy?'snow':'standby';
+    station.dataset.phase=locked?'locked':busy?'snow':armed?'standby':'off';
     station.classList.toggle('snowing',busy);
-    lever.disabled=locked||busy;
+    lever.disabled=locked||busy||!armed;
+    onPhase?.(station.dataset.phase);
     view.tabIndex=busy?0:-1;
     el('forecast').textContent=locked?(overlay?'엔딩 진행 중':'마을을 불러오는 중'):
-      busy?'마을을 손가락으로 쓸어 주세요':'레버를 끝까지 내려 주세요';
+      busy?'마을을 손가락으로 쓸어 주세요':armed?'레버를 끝까지 내려 주세요':'직원이 전원을 켤 때까지 기다려 주세요';
   }
   function cancel(){
     gesture=null;station.classList.remove('pulling');
@@ -89,7 +90,7 @@ export function setupStation({submit,live}){
   function clear(){
     cancelAnimationFrame(frame);
     station.classList.remove('touched');
-    start=null;masks=null;live?.stop();cancel();draw();status();
+    start=null;armed=false;masks=null;live?.stop();cancel();draw();status();
   }
   function animate(now){
     const age=Math.max(0,now-start);
@@ -98,9 +99,10 @@ export function setupStation({submit,live}){
     frame=requestAnimationFrame(animate);
   }
   function release(){
-    if(!visible()||start!=null)return;
+    if(!visible()||!armed||start!=null)return;
     const id=live?.begin();
     if(live&&!id){cancel();return;}
+    armed=false;
     snow=snowField(id);
     start=performance.now();
     cancel();travel(1);status();
@@ -139,7 +141,7 @@ export function setupStation({submit,live}){
     sprinkle(clamp((prev?.x??.5)+offset[0]*.08),clamp((prev?.y??.5)+offset[1]*.08));
   };
   lever.onpointerdown=e=>{
-    if(!visible()||gesture||start!=null||e.button!==0||!e.isPrimary)return;
+    if(!visible()||!armed||gesture||start!=null||e.button!==0||!e.isPrimary)return;
     e.preventDefault();lever.setPointerCapture(e.pointerId);
     gesture={id:e.pointerId,y:e.clientY,travel:lever.parentElement.getBoundingClientRect().height*.76};
     station.classList.add('pulling');
@@ -186,6 +188,12 @@ export function setupStation({submit,live}){
       wall=player;
       if(stage)overlay=snowOverlay(stage);
       if(!live)locked=station.inert=false;
+      status();
+    },
+    power(value){
+      if(locked||start!=null||armed===value)return;
+      armed=value;
+      if(!armed)cancel();
       status();
     },
     lock(value){

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>Staff - Give &amp; Groove</title>
+<link rel="icon" type="image/png" sizes="32x32" href="menu/kr-32.png">
+<link rel="icon" type="image/svg+xml" href="menu/kr.svg">
+<link rel="apple-touch-icon" href="menu/kr-180.png">
+<link rel="stylesheet" href="event.css?v=5">
+<link rel="stylesheet" href="menu/design.css">
+<script src="config.js"></script><script type="module" src="app.js?v=24"></script>
+<link rel="stylesheet" href="menu/page.css">
+<link rel="stylesheet" href="staff/power.css?v=1">
+</head>
+<body class="backstage" data-page="staff">
+<main>
+<header><a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a><strong class="page-label" lang="en">Staff</strong><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button><a class="back" href="./">메인</a></header>
+<p id="status" role="status"></p>
+<form id="login" class="panel narrow" hidden>
+<i class="toy gift" aria-hidden="true"></i>
+<h1>기부 전원</h1>
+<label>이메일<input id="email" type="email" required autocomplete="username"></label>
+<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
+<button class="primary">로그인</button></form>
+<section id="content" hidden>
+  <h1>기부 전원</h1>
+  <button id="power" type="button" disabled aria-pressed="false" aria-labelledby="action">
+    <span id="state" lang="en">OFF</span>
+    <span class="rim" aria-hidden="true"><span class="rocker"></span></span>
+    <span id="action">전원 켜기</span>
+  </button>
+  <p id="hint" role="status">전원 연결 중…</p>
+  <div class="tally">기부 합계 <output id="total">0회</output>
+    <button id="undo" disabled>내 직전 입력 취소</button>
+  </div>
+  <p id="receipt" role="status"></p>
+</section>
+</main>
+</body></html>

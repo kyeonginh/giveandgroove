@@ -12,8 +12,8 @@
 <link rel="stylesheet" href="menu/design.css">
 <link rel="preload" href="join/fonts/village-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="preview/studio.css">
-<link rel="stylesheet" href="preview/station.css?v=4">
-<script type="module" src="preview.js?v=18"></script>
+<link rel="stylesheet" href="preview/station.css?v=5">
+<script type="module" src="preview.js?v=19"></script>
 <link rel="stylesheet" href="menu/page.css">
 </head>
 <body class="studio">
@@ -34,7 +34,10 @@
     </section>
     <section class="tablet" hidden aria-label="기부 아이패드">
       <div class="ipad"><div class="station-mount"></div></div>
-      <button id="zoom-pad" aria-expanded="false">확대</button>
+      <div class="pad-controls">
+        <button id="power" disabled aria-pressed="false">직원 전원 OFF</button>
+        <button id="zoom-pad" aria-expanded="false">확대</button>
+      </div>
     </section>
     <section class="television" aria-label="송출 화면">
       <iframe id="display" title="마을 스크린"></iframe>

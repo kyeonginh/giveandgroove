@@ -56,13 +56,16 @@ export const panel=`<div class="station" inert>
           </svg>
           <svg class="engraving" viewBox="0 0 372 94" aria-hidden="true">
             <rect x="4" y="4" width="364" height="86" rx="19" fill="#1b2019" stroke="#4d200e" stroke-width="3"/>
-            <g class="pilot pull-light" transform="translate(62 47)">
+            <g class="pilot power-light" transform="translate(46 47)">
+              <path d="M0 -23V-3 M-10 -15A20 20 0 1 0 10 -15"/>
+            </g>
+            <path d="M92 39l8 8-8 8M196 39l8 8-8 8" fill="none" stroke="#92673c" stroke-width="3"/>
+            <g class="pilot pull-light" transform="translate(146 47)">
               <rect x="-17" y="-21" width="34" height="18" rx="3"/><path d="M0 2V22M-10 12L0 22 10 12"/>
             </g>
-            <path d="M123 38l9 9-9 9" fill="none" stroke="#b88c58" stroke-width="3"/>
             <g class="pilot snow-light">
-              <use href="#swipe-hand" x="212" y="47"/>
-              <g transform="translate(295 47)">
+              <use href="#swipe-hand" x="250" y="47"/>
+              <g transform="translate(319 47)">
                 <use href="#ice-arm"/><use href="#ice-arm" transform="rotate(60)"/>
                 <use href="#ice-arm" transform="rotate(120)"/><use href="#ice-arm" transform="rotate(180)"/>
                 <use href="#ice-arm" transform="rotate(240)"/><use href="#ice-arm" transform="rotate(300)"/>
