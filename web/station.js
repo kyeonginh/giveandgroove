@@ -40,7 +40,7 @@ export function setupStation({submit,live,onPhase}){
   document.querySelector('.station-mount').innerHTML=panel;
   const station=document.querySelector('.station'),tablet=station.closest('.tablet');
   const view=el('lookout'),lever=el('lever'),zoom=el('zoom-pad');
-  let snow=snowField(),masks;
+  let snow=snowField(),masks,contact;
   let overlay,wall,lights,gesture,start,frame,locked=true,armed=false;
   const visible=()=>!tablet.hidden&&!locked;
   function refresh(){
@@ -59,7 +59,7 @@ export function setupStation({submit,live,onPhase}){
   }
   const needle=el('needle');
   function travel(value,age=0){
-    station.style.setProperty('--travel',value);
+    lever.style.transform='translateY('+(value*76/22*100)+'%)';
     // Wind continuously on the pull. On return each tooth drops, then settles
     // before the next second. Derive position from the same clock as the snow.
     let position=value;
@@ -75,13 +75,14 @@ export function setupStation({submit,live,onPhase}){
   }
   function status(){
     const busy=start!=null;
+    el('power-flag').textContent=!locked&&(busy||armed)?'ON':'OFF';
     station.dataset.phase=locked?'locked':busy?'snow':armed?'standby':'off';
     station.classList.toggle('snowing',busy);
     lever.disabled=locked||busy||!armed;
     onPhase?.(station.dataset.phase);
     view.tabIndex=busy?0:-1;
     el('forecast').textContent=locked?(overlay?'엔딩 진행 중':'마을을 불러오는 중'):
-      busy?'마을을 손가락으로 쓸어 주세요':armed?'레버를 끝까지 내려 주세요':'직원이 전원을 켤 때까지 기다려 주세요';
+      busy?'눈을 내릴 곳을 누르거나 쓸어 주세요':armed?'전원이 켜졌어요. 레버를 끝까지 내려 주세요':'직원이 전원을 켤 때까지 기다려 주세요';
   }
   function cancel(){
     gesture=null;station.classList.remove('pulling');
@@ -89,12 +90,16 @@ export function setupStation({submit,live,onPhase}){
   }
   function clear(){
     cancelAnimationFrame(frame);
-    station.classList.remove('touched');
+    contact=null;station.classList.remove('touched');
     start=null;armed=false;masks=null;live?.stop();cancel();draw();status();
   }
   function animate(now){
     const age=Math.max(0,now-start);
     if(age>=duration){clear();return;}
+    if(contact&&age-contact.last>=90){
+      contact.last=age;
+      sprinkle(contact.x,contact.y,true);
+    }
     travel(1-age/duration,age);draw(age);
     frame=requestAnimationFrame(animate);
   }
@@ -119,19 +124,25 @@ export function setupStation({submit,live,onPhase}){
   }
   function touch(e,drag){
     const box=view.getBoundingClientRect();
-    sprinkle(clamp((e.clientX-box.left)/box.width),clamp((e.clientY-box.top)/box.height),drag);
+    const x=clamp((e.clientX-box.left)/box.width),y=clamp((e.clientY-box.top)/box.height);
+    contact={id:e.pointerId,x,y,last:performance.now()-start};
+    sprinkle(x,y,drag);
   }
   view.onpointerdown=e=>{
-    if(start==null||e.button!==0)return;
+    if(start==null||e.button!==0||!e.isPrimary)return;
     e.preventDefault();view.setPointerCapture(e.pointerId);
     touch(e,false);
   };
   view.onpointermove=e=>{
-    if(start==null||!view.hasPointerCapture(e.pointerId)||!(e.buttons&1))return;
-    const samples=e.getCoalescedEvents?.();
-    if(samples?.length)for(const sample of samples)touch(sample,true);
-    else touch(e,true);
+    if(contact?.id!==e.pointerId)return;
+    if(!(e.buttons&1)){contact=null;return;}
+    touch(e,true);
   };
+  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
+    if(contact?.id===e.pointerId)contact=null;
+  };
+  window.addEventListener('blur',()=>{contact=null;});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)contact=null;});
   view.onkeydown=e=>{
     if(start==null)return;
     const offset={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],Enter:[0,0],' ':[0,0]}[e.key];

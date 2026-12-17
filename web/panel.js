@@ -21,8 +21,9 @@ export const panel=`<div class="station" inert>
             <path d="M5 262l14 12 14-12"/>
           </svg>
           <button id="lever" disabled aria-label="레버를 아래로 당겨 기부 1회 추가">
-            <span class="grip"></span>
+            <span class="grip"><span id="power-flag" aria-hidden="true">OFF</span></span>
           </button>
+          <div class="catch" aria-hidden="true"></div>
         </div>
         <div class="console-foot">
           <svg class="meter" viewBox="-125 -58 250 116" aria-hidden="true">

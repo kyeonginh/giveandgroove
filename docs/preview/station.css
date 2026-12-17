@@ -41,7 +41,7 @@
   width:100%;aspect-ratio:4/3;position:relative;container-type:inline-size;
   border-radius:4%;box-shadow:0 0 0 7px #071613,0 14px 32px #00140f9c;
   --gold-rim:linear-gradient(125deg,#a3551e,#fff0b8 15%,#d99751 37%,#8f471d 54%,#eeb968 76%,#ffdead 85%,#934817);
-  --travel:0;
+
   background:repeating-linear-gradient(2deg,#2a100714,transparent .22%,#ffd29305 .4%,transparent .69%),
     radial-gradient(ellipse at 50% 25%,#a9512d,transparent 68%),linear-gradient(160deg,#4c2014,#823b21 60%,#472013);
   isolation:isolate;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
@@ -70,8 +70,8 @@
   background:repeating-linear-gradient(#ffda93ac 0 .24cqw,transparent .24cqw 2.64cqw)}
 .rail:before {right:130%}.rail:after {left:130%}
 #lever {
-  position:absolute;top:calc(1% + 76% * var(--travel));left:-4%;width:108%;height:22%;padding:0;
-  cursor:grab;touch-action:none;min-height:0;background:transparent;transition:top .32s ease-out
+  position:absolute;top:1%;left:-4%;width:108%;height:22%;padding:0;
+  cursor:grab;touch-action:none;min-height:0;background:transparent;transition:transform .32s ease-out
 }
 #lever:disabled {opacity:1;cursor:default}
 #lever:active {cursor:grabbing}
@@ -137,3 +137,25 @@
 @media(prefers-reduced-motion:no-preference){
   .station[data-phase=off] .power-light {animation:breathe 2.3s ease-in-out infinite}
 }
+
+/* Brass stop slides into the sides of the lever track when power is on. */
+#power-flag {
+  display:grid;place-items:center;height:100%;font:800 2.15cqw/1 VillageSans,sans-serif;
+  letter-spacing:.04em;color:#fff1c7;text-shadow:0 .23cqw .16cqw #091f18;
+}
+.catch {position:absolute;inset:22% 5% auto;height:4%;overflow:hidden;pointer-events:none}
+.catch:before,.catch:after {
+  content:"";position:absolute;top:0;width:49%;height:77%;border-radius:.32cqw;
+  background:linear-gradient(#9b5523,#ffe9a5 24%,#d69349 58%,#693813 88%,#ae6528);
+  box-shadow:0 .25cqw .35cqw #0b0503
+}
+.catch:before {left:0}.catch:after {right:0}
+.station:is([data-phase=standby],[data-phase=snow]) .catch:before {transform:translateX(-105%)}
+.station:is([data-phase=standby],[data-phase=snow]) .catch:after {transform:translateX(105%)}
+@media(prefers-reduced-motion:no-preference){
+  .catch:before,.catch:after {transition:transform .28s ease-in-out}
+  .station[data-phase=standby]:not(.pulling) .grip {animation:unlatch .65s ease-out}
+  .station[data-phase=standby] #power-flag {animation:flip-on .33s ease-out}
+}
+@keyframes unlatch {0%,40%,100%{transform:none}64%{transform:translateY(32%)}84%{transform:translateY(-6%)}}
+@keyframes flip-on {0%{transform:scaleY(0)}100%{transform:scaleY(1)}}

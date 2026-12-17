@@ -29,7 +29,8 @@ const projection=query.has('wall');
 const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : villageHistory();
 const encoder=projection && query.has('encoder');
 const tablet=projection && query.has('station');
-const highRes=projection && !tablet && !query.has('preview');
+const preview=projection && query.has('preview');
+const highRes=projection && !tablet && !preview;
 const filmWidth=highRes ? (query.has('uhd') ? 3840 : 1920) : 1280;
 let detail=false;
 const treeRect=[710,250,190,260];
@@ -663,7 +664,7 @@ function idleLights(t,quiet) {
 let lastDriftFrame = -Infinity;
 function snowfall(t) {
   const storm=film ? 0 : stormAt(t);
-  const drift = motion.matches || film ? 0 : clamp(state.gifts/150);
+  const drift = motion.matches || film || projection ? 0 : clamp(state.gifts/150);
   const sparkle=idleLights(t,!film && !motion.matches && !storm && t>=highlightUntil);
   if((drift || sparkle) && !storm && giftFocus.hidden && t-lastDriftFrame<40) return true;
   if(storm || drift || sparkle || lastWeather) weather.clearRect(0,0,W,H);
@@ -709,11 +710,18 @@ function tick(t){
   const moving=playing || (!film && (t<highlightUntil || (!motion.matches && (falling || t<lightStart+880))));
   const lighting=!film && t<burstStart+stormDuration;
   const walking=!film && !motion.matches && state.sales>=50;
-  if(dirty || moving || lighting || (walking && t-lastWalkFrame>=45)){
+  // The Preview flurry has its own canvas. Only repaint the entire town
+  // for the slower lamp shimmer, preserving full-rate arrivals and playback.
+  const lightInterval=preview && t-burstStart>1500 && t-burstStart<stormDuration-2400?95:38;
+  const lightFrame=lighting && (!preview || t-lastWalkFrame>=lightInterval);
+  if(dirty || moving || lightFrame || (walking && t-lastWalkFrame>=45)){
     paint(t);dirty=false;lastWalkFrame=t;
   }
   const snowing=snowfall(t);
-  if(walking || moving || lighting || (snowing && !film)){dirty=moving || lighting;schedule();}
+  if(walking || moving || lighting || (snowing && !film)){
+    dirty=moving || (lighting && (!preview || t+lightInterval>=burstStart+stormDuration));
+    schedule();
+  }
 }
 function compositeTown(target){
   const {width,height}=target.canvas;
@@ -1046,7 +1054,7 @@ async function start(){
           }
         }));
     };
-    if(tablet || query.has('preview')){
+    if(tablet || preview){
       const road=snowCanvas(canvas),brush=road.getContext('2d');
       player.lookout=()=>{
         const {sales,guests,gifts}=state,depth=gifts/150;

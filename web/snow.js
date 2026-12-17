@@ -1,47 +1,8 @@
-import {wallPoint,groundY} from './lookout.js';
+import {wallPoint} from './lookout.js';
 export const duration=15000;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const tau=2*Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x));
-
-// Distant flakes land earlier in the picture. Larger, closer ones pass
-// the camera. Every layer keeps moving at its own speed as the storm ends.
-function townSnow(rand){
-  const soft=document.createElement('canvas');
-  soft.width=soft.height=32;
-  const brush=soft.getContext('2d');
-  const lens=brush.createRadialGradient(16,16,0,16,16,16);
-  lens.addColorStop(0,'#f6fcff');lens.addColorStop(.52,'#f6fcffdd');lens.addColorStop(1,'#f6fcff00');
-  brush.fillStyle=lens;brush.fillRect(0,0,32,32);
-  const drift=Array.from({length:300},()=>{
-    const z=rand()**1.35,depth=300+z*760;
-    // Stagger the last landing rather than accelerating the whole sky at once.
-    const y=rand(),end=duration-rand()*1900;
-    const cycles=rand()<.55?2:3;
-    return {x:rand(),y,phase:rand()*tau,end,
-      depth,tablet:groundY(depth),wall:450+(depth-450)*1.22,
-      r:1.2+z*z*3.65,speed:(cycles-y)/end,opacity:.44+.48*z};
-  });
-  return (ctx,w,h,age,blocked,project)=>{
-    const t=reduced.matches?0:age/1000;
-    ctx.fillStyle='#f6fcff';
-    for(const f of drift){
-      if(age>=f.end)continue;
-      const x=w*((f.x+t*.011+.017*Math.sin(f.phase+t*1.2)+1)%1);
-      const floor=Math.min(h+6,project?f.wall:f.tablet);
-      const y=((f.y+t*1000*f.speed)%1)*floor;
-      if(blocked?.(x,y,f.depth))continue;
-      ctx.globalAlpha=f.opacity;
-      if(f.depth>900){
-        const r=f.r*1.45;
-        ctx.drawImage(soft,x-r,y-r,2*r,2*r);
-      }else{
-        ctx.beginPath();ctx.arc(x,y,f.r,0,tau);ctx.fill();
-      }
-    }
-    ctx.globalAlpha=1;
-  };
-}
 
 // Sample distance as well as time so a fast swipe still paints a continuous trail.
 // A flake keeps its own landing point, including after the finger moves away.
@@ -53,11 +14,11 @@ export function snowField(seed=String(Math.random())){
     state=(Math.imul(state,1664525)+1013904223)>>>0;
     return state/4294967296;
   }
-  const flakes=[],drift=townSnow(rand);
+  const flakes=[];
   // Limit births, never remove an airborne flake to make room for a swipe.
-  // At most 950 + 260/s * 4.95s flakes can be alive at once.
+  // At most 950 + 260/s * 3.3s flakes can be alive at once.
   const burst=950;
-  let target,emitted=0,carry=0,budget=burst,refill=0;
+  let target,lastTouch=-Infinity,carry=0,budget=burst,refill=0;
 
   function reserve(count,at){
     if(at>refill){
@@ -70,7 +31,7 @@ export function snowField(seed=String(Math.random())){
   }
   function spawn(x,y,at,alongPath){
     const weight=rand()**1.6;
-    const life=3300+rand()*950+(1-weight)*700;
+    const life=2200+rand()*700+(1-weight)*400;
     // Late touches start closer to the ground so they can land within 15s.
     const settleTime=1850+rand()*1050;
     const height=(230+rand()*155)*clamp((duration-at)/settleTime);
@@ -88,42 +49,31 @@ export function snowField(seed=String(Math.random())){
       sway:5+rand()*14,phase:rand()*tau
     });
   }
-  // A short look-ahead lets a finger move before filling the last point.
-  // Advance the emitter by event time, independent of each device's FPS.
-  function emitUntil(age){
-    if(!target)return;
-    while(emitted+4<=age){
-      emitted+=4;
-      if(reserve(1,emitted))spawn(target.x,target.y,emitted,false);
-    }
-  }
+  // Each input packet creates a finite batch. A stationary finger sends
+  // more samples while held. Losing a release packet cannot leave it snowing.
   function steer(x,y,at,drag){
-    emitUntil(at);
-    const prev=target;
-    target={x,y};
+    const prev=target,elapsed=at-lastTouch;
+    target={x,y};lastTouch=at;
     if(!drag||!prev){
-      // A separate tap starts locally, without drawing a line between taps.
-      const seed=reserve(prev?125:230,at);
-      for(let i=0;i<seed;i++)spawn(x,y,at,true);
+      const count=reserve(210,at);
+      for(let i=0;i<count;i++)spawn(x,y,at,true);
       carry=0;
-      emitted=at;
       return;
     }
     const distance=Math.hypot((x-prev.x)*1500,(y-prev.y)*1000);
-    if(!distance)return;
-    // Distribute even a limited batch across the entire pointer segment.
-    const count=carry+Math.max(distance/2.3,Math.min(100,at-emitted)/4);
+    const count=carry+Math.max(distance/2.3,Math.min(140,elapsed)/4);
     carry=count%1;
-    emitted=at;
-    const n=reserve(Math.floor(count),at);
+    // Keep a visible leading edge even when a quick swipe arrives in one packet.
+    const total=reserve(Math.floor(count)+(distance>140?72:0),at);
+    const tip=distance>140?Math.min(72,Math.floor(total*.25)):0;
+    for(let i=0;i<tip;i++)spawn(x,y,at,true);
+    const n=total-tip;
     for(let i=0;i<n;i++){
       const k=(i+.5)/n;
-      spawn(prev.x+(x-prev.x)*k,prev.y+(y-prev.y)*k,at,true);
+      spawn(prev.x+(x-prev.x)*k,prev.y+(y-prev.y)*k,at,distance>4);
     }
   }
   function update(age){
-    if(!target)return;
-    emitUntil(age-90);
     // Reuse the storage and compute the drift once for both views.
     let n=0;
     for(let i=0;i<flakes.length;i++){
@@ -145,24 +95,29 @@ export function snowField(seed=String(Math.random())){
     }
     flakes.length=n;
   }
+  const layers=Array.from({length:5},()=>[]);
+  let wallDirty=false;
   function draw(canvas,age,project,blocked){
+    // The wall is transparent between touches. Clear the final frame once.
+    if(project){
+      if(!wallDirty&&(!age||!flakes.length))return;
+      wallDirty=Boolean(age&&flakes.length);
+    }
     const ctx=canvas.getContext('2d');
     const width=project?1600:1500,height=project?900:1000;
     ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
     ctx.clearRect(0,0,width,height);
-    if(!age)return;
+    if(!age||!flakes.length)return;
     const fade=clamp((duration-age)/1200);
 
-    drift(ctx,width,height,age,blocked,project);
-    if(!target)return;
     // Only the person controlling the tablet needs a touch indicator.
-    if(!project){
+    if(!project && age-lastTouch<130){
       ctx.save();
       ctx.translate(target.x*width,target.y*height);
       ctx.scale(1,.54);
       const frost=ctx.createRadialGradient(0,0,0,0,0,118);
       frost.addColorStop(0,'#e4f4ff56');frost.addColorStop(1,'#d4ebff00');
-      ctx.globalAlpha=fade;ctx.fillStyle=frost;ctx.fillRect(-118,-118,236,236);
+      ctx.globalAlpha=fade*clamp((130-age+lastTouch)/80);ctx.fillStyle=frost;ctx.fillRect(-118,-118,236,236);
       ctx.restore();
     }
     ctx.fillStyle='#f4fbff';
@@ -172,8 +127,18 @@ export function snowField(seed=String(Math.random())){
       const scale=project?1:f.wall.scale/1.22;
       const x=pos.x*width+f.x*scale,y=pos.y*height+f.y*scale;
       if(blocked?.(x,y,f.wall.depth))continue;
-      ctx.globalAlpha=f.opacity;
-      ctx.beginPath();ctx.arc(x,y,f.radius*scale,0,tau);ctx.fill();
+      layers[Math.round((f.opacity-.62)*10)].push(x,y,f.radius*scale);
+    }
+    // Batch circles by opacity to avoid thousands of separate canvas fills.
+    for(let i=0;i<layers.length;i++){
+      const layer=layers[i];
+      if(!layer.length)continue;
+      ctx.globalAlpha=Math.min(1,.62+.10*i);ctx.beginPath();
+      for(let j=0;j<layer.length;j+=3){
+        const x=layer[j],y=layer[j+1],r=layer[j+2];
+        ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,tau);
+      }
+      ctx.fill();layer.length=0;
     }
     ctx.globalAlpha=1;
   }

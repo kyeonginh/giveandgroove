@@ -231,7 +231,9 @@ def check_preview(browser, base):
     station = page.locator(".station")
     expect(station).to_have_attribute("data-phase", "off")
     expect(lever).to_be_disabled()
+    expect(page.locator("#power-flag")).to_have_text("OFF")
     page.locator("#power").click()
+    expect(page.locator("#power-flag")).to_have_text("ON")
     expect(station).to_have_attribute("data-phase", "standby")
     expect(station.locator("#seconds")).to_have_count(0)
     expect(station.locator(".arrows")).to_be_visible()
@@ -271,18 +273,16 @@ def check_preview(browser, base):
     expect(station).to_have_attribute("data-phase", "snow")
     expect(station.locator(".swipe-hint")).to_be_visible()
     expect(station.locator(".arrows")).to_be_hidden()
-    # The lever alone starts light town-wide snow and lights the tree.
-    for canvas in (page.locator("#lookout"), overlay):
-        assert canvas.evaluate("""c => {
-            const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-            let left=0,right=0;
-            for(let i=3;i<data.length;i+=4)if(data[i]>50){
-                const x=(i>>2)%c.width;
-                if(x<c.width*.3)left++;
-                if(x>c.width*.7)right++;
-            }
-            return left>100 && right>100;
-        }""")
+    # The lever lights the tree but generates no snow until a touch.
+    def no_snow():
+        assert overlay.evaluate('''c=>!c.getContext('2d').getImageData(0,0,c.width,c.height)
+            .data.some((v,i)=>i%4===3 && v)''')
+        assert page.locator("#lookout").evaluate('''c=>{
+            const ctx=c.getContext('2d');
+            return [0,1050].every(x=>!ctx.getImageData(x,0,450,1000)
+                .data.some((v,i)=>i%4===3 && v));
+        }''')
+    no_snow()
     assert page.locator("#lookout").evaluate("""c => {
         const data=c.getContext('2d').getImageData(665,255,180,280).data;
         let gold=0;
@@ -303,7 +303,7 @@ def check_preview(browser, base):
     page.mouse.down()
     page.mouse.move(window["x"] + window["width"] * .22, window["y"] + window["height"] * .69)
     page.mouse.up()
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(650)
     assert snowy(.22, .69)
     # Check the air above the middle of the swipe on both views. A ground
     # highlight alone, or restarting snowfall only at the ends, cannot pass.
@@ -315,6 +315,9 @@ def check_preview(browser, base):
                 if(data[i]>90 && data[i-1]>=data[i-3])pixels++;
             return pixels>500;
         }""", [x, y])
+    # Releasing stops the source, leaving enough time for all flakes to land.
+    page.wait_for_timeout(2900)
+    no_snow()
     # A flurry behind the fir must disappear behind its needles, then
     # cross the same pixels in front when the landing point moves nearer.
     def flakes_on_fir():
@@ -326,10 +329,12 @@ def check_preview(browser, base):
             return white;
         }""", [x,y]) for canvas,x,y in ((overlay,805,411),(page.locator("#lookout"),756,414))]
     tap(.505,.46)
-    page.wait_for_timeout(1300)
+    page.wait_for_timeout(850)
     behind=flakes_on_fir()
-    tap(.505,.60)
-    page.wait_for_timeout(2200)
+    page.mouse.move(window["x"] + window["width"]*.505, window["y"] + window["height"]*.60)
+    page.mouse.down()
+    page.wait_for_timeout(3500)
+    page.mouse.up()
     front=flakes_on_fir()
     assert all(a < b*.4 and b>150 for a,b in zip(behind,front)), (behind,front)
     expect(page.locator("#gifts-total")).to_have_text("1회")
@@ -603,8 +608,10 @@ def check_pages(browser, base, password):
     screen.wait_for_timeout(1300)
     assert in_snow(0)>2*in_snow(.65)
     aim(.80)
-    screen.wait_for_timeout(3600)
+    screen.wait_for_timeout(1350)
     assert in_snow(.65)>2*in_snow(0)
+    screen.wait_for_timeout(2200)
+    assert in_snow(.65)==in_snow(0)==0
     expect(admin.locator("#gifts")).to_have_text("1회")
     payment.locator("#add").click()
     expect(admin.locator("#sales")).to_have_text("1건")

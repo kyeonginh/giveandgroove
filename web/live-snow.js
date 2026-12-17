@@ -63,6 +63,7 @@ export function snowReceiver(stage,wall,{path,now}){
   function stop(){
     off?.();off=null;
     cancelAnimationFrame(frame);
+    if(active)canvas.getContext('2d').clearRect(0,0,1600,900);
     active=mask=snow=applied=null;
     canvas.hidden=true;
   }
@@ -96,8 +97,7 @@ export function snowReceiver(stage,wall,{path,now}){
     }
     if(active?.id!==event.id||active.round!==control.round){
       stop();active={...event,round:control.round};snow=snowField(event.id);processed='';
-      // A missing coordinate permission must never interrupt the projection.
-      // Start the shared storm anyway, and retry on the next donation.
+      // No coordinates means no flakes. Tree lighting is independent.
       off=onValue(path('rounds/'+control.round+'/snow'),snapshot=>replay(snapshot.val()),
         error=>console.warn('Snow coordinates unavailable',error.code));
       canvas.hidden=false;
