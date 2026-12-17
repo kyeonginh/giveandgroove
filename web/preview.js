@@ -1,3 +1,4 @@
+import {setupStation} from './station.js';
 import {acceptEventLink} from '../docs/event-link.js';
 import {venues} from '../docs/village/town/admissions.js';
 import {setupEntry} from './entry.js';
@@ -31,12 +32,17 @@ function setupStudio(){
   fitPhone.observe(phone.parentElement);
   const screen=id=>display.contentDocument.getElementById(id);
   let wall,records=[],totals,lastStatus;
+  const station=setupStation({submit(){
+    const lightTree=totals.gifts<limits.gifts;
+    record('gifts','add',1,{localSnow:true});
+    return lightTree;
+  }});
   const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){
       if(phone.inert || session.summary.entry)return false;
       session.summary.entry={pick};
-      record('guests','join',1,pick);
+      record('guests','join',1,{pick});
       return true;
     }
   };
@@ -61,15 +67,18 @@ function setupStudio(){
     if(!wall)return;
     const event=summary.events.at(-1);
     wall.sync(totals,summary.picks,first,event,session.control.round,summary.joins);
+    station.refresh();
     el('notice').textContent=first?'마을 전경':event.action==='join'?
       (totals.guests>limits.guests?'입장 완료! 마을이 가득 찼어요':venues[event.pick].name+' 도착!'):
       fields[event.field]+' '+totals[event.field]+units[event.field];
   }
-  function record(field,action,value,pick){
-    records.push({field,action,value,pick,at:records.length});
+  function record(field,action,value,details={}){
+    if(field==='gifts'&&!details.localSnow)station.clear();
+    records.push({field,action,value,...details,at:records.length});
     render();
   }
   function reset(){
+    station.clear();
     records=[];
     next();
     render(true);
@@ -100,10 +109,11 @@ function setupStudio(){
     document.body.style.overflow=open?'hidden':'';
   }
   el('expand').onclick=()=>expand(!display.parentElement.classList.contains('large'));
-  window.onkeydown=e=>{if(e.key==='Escape')expand(false);};
+  window.onkeydown=e=>{if(e.key==='Escape'){expand(false);station.close();}};
   function updateFilm(){
     const {ready,preparing,watching,playing,status,progress}=wall.report();
     const locked=preparing || watching;
+    station.lock(locked);
     if(phone.inert!==locked){
       phone.inert=locked;
       el('levels').inert=locked;
@@ -139,12 +149,13 @@ function setupStudio(){
     observer.observe(screen('prepare-status'),{childList:true,attributeFilter:['data-progress']});
     observer.observe(screen('stage'),{attributeFilter:['class']});
     for(const name of ['play','pause','ended','timeupdate'])screen('prepared-video').addEventListener(name,updateFilm);
+    station.attach(screen('stage'),wall);
     el('prepare').disabled=false;
     render(true);
   };
   reset();
   document.querySelector('main').hidden=false;
-  display.src='village/town/?wall=1&preview=1';
+  display.src='village/town/?wall=1&preview=1&v=12';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=11',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{

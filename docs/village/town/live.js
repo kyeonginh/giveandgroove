@@ -88,7 +88,8 @@ const version = sceneUrl.search;
 let town, images, shadeMask, outerMask, crowdLight, sorted, selected = -1, arrivals = [], frame = 0;
 let lightFrom = 0, lightStart = -Infinity, burstStart = -Infinity;
 let giftFrom = 0;
-const giftSweepDuration=1050, stormDuration=5800, starFadeDuration=1200;
+const giftSweepDuration=1050, starFadeDuration=1200;
+let stormDuration=5800;
 let giftStarAt=-Infinity, starFrom=1;
 function starLightAt(t){
   const age=t-burstStart;
@@ -251,10 +252,12 @@ function dot(x,y,r,color) {
 }
 function giftLightAt(t) {
   const age = t-burstStart;
-  if (!state.gifts || age >= 5500) return 0;
-  if (motion.matches) return .76*(1-clamp((age-3100)/2400));
+  const until=stormDuration===15000?stormDuration:5500;
+  if (!state.gifts || age >= until) return 0;
+  const fade=clamp((until-age)/2400);
+  if (motion.matches) return .76*fade;
   const rise = giftFrom + (.86-giftFrom)*ease(age/480);
-  return rise*(1-clamp((age-3100)/2400));
+  return rise*fade;
 }
 let litTreePatch, previousLitCount;
 function treeUplight(count) {
@@ -997,7 +1000,10 @@ async function start(){
         stormFrom=stormAt(performance.now());
         stormStart=performance.now();
       }
+      if(query.has('preview') && (donated || first))stormDuration=event?.localSnow?15000:5800;
       change('gifts',Math.min(totals.gifts,150),donated);
+      // The Preview station draws its own flurry at the chosen point.
+      if(query.has('preview') && event?.localSnow)stormStart=-Infinity;
       if(resetLayout){
         cancelFlights();arrivals=[];highlightUntil=-Infinity;
       }else{
@@ -1017,6 +1023,38 @@ async function start(){
       refreshControls();dirty=true;schedule();
       if(first && !encoder && closed)prepared.restore();
     });
+    if(query.has('preview')){
+      // Only redraw the station when the simulated village changes.
+      const road=snowCanvas(canvas),brush=road.getContext('2d');
+      player.treeLights={tree:town.tree,star:town.star,topper:images['brass-topper']};
+      player.lookout=()=>{
+        const {sales,guests,gifts}=state,depth=gifts/150;
+        const scene=settledFrames(depth);
+        brush.drawImage(orbitGround(scene.ground,depth),0,0,W,H);
+        drawBedFaces(brush,bed.floor,route,depth);
+        pathLights.ground(brush,sales);
+        drawReflections(brush,sales,guests,depth);
+        pathLights.lanterns(brush,sales);
+        drawStreetLights(brush,sales);
+        const actors=sorted.filter(b=>b.kind||b.index<guests).map(b=>({
+          p:b.p,
+          paint(c){
+            if(b.kind==='tree'){
+              c.drawImage(scene['tree-occlusion'],...treeRect,...treeRect);
+              const n=donationBulbs(gifts);
+              if(n){
+                c.globalCompositeOperation='lighter';
+                c.globalAlpha=.62;
+                c.drawImage(treeUplight(n),...town.treeGlowOrigin);
+              }
+            }else if(b.kind==='plaza')drawPlazaPiece(c,b.piece,route,depth,sales>0);
+            else if(b.kind==='stone')drawBedFaces(c,b.stone.faces,route,depth);
+            else drawShop(c,b,scene,sales,0);
+          }
+        }));
+        return {road,actors};
+      };
+    }
     player.clearFilm=()=>prepared.invalidate('집계를 다시 열었어요.');
     if(encoder)player.encode=(progress,signal)=>{
       stage.classList.add('preparing-film');

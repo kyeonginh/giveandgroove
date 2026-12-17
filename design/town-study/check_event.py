@@ -201,6 +201,79 @@ def check_preview(browser, base):
     expect(wall.locator("#guests-value")).to_have_text("1명")
     page.locator("#next").click()
     expect(phone.locator("#content")).to_have_attribute("data-phase", "welcome")
+    page.locator("#donate-tab").click()
+    lever = page.locator("#lever")
+    window = page.locator("#lookout").bounding_box()
+    overlay = wall.locator("#local-snow")
+    def tap(x, y):
+        page.mouse.click(window["x"] + window["width"] * x, window["y"] + window["height"] * y)
+    def snowy(x, y):
+        # Invert the station perspective, then use the projection's 1.22x camera.
+        h = y*1000-110
+        depth = h/(.73*.94+.00047*h)
+        u = 800+(x-.5)*1500*(1-.00047*depth)/.94*1.22
+        v = 450+(depth-450)*1.22
+        return overlay.evaluate("""(c, [u, v]) => c.getContext('2d')
+            .getImageData(u, v, 1, 1).data[3] > 10""", [u, v])
+    tap(.19, .4)
+    assert not snowy(.19, .4)
+    expect(lever).to_be_enabled()
+    for distance, count in ((.4, 0), (1, 1)):
+        lever.hover()
+        page.mouse.down()
+        box = lever.bounding_box()
+        page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]*(.5 + 3.46*distance), steps=8)
+        page.mouse.up()
+        expect(page.locator("#gifts-total")).to_have_text(f"{count}회")
+        expect(wall.locator("#gifts-value")).to_have_text(f"{count}회")
+        page.wait_for_timeout(650)
+    expect(lever).to_be_disabled()
+    # The lever alone starts light town-wide snow and lights the tree.
+    for canvas in (page.locator("#lookout"), overlay):
+        assert canvas.evaluate("""c => {
+            const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            let left=0,right=0;
+            for(let i=3;i<data.length;i+=4)if(data[i]>50){
+                const x=(i>>2)%c.width;
+                if(x<c.width*.3)left++;
+                if(x>c.width*.7)right++;
+            }
+            return left>100 && right>100;
+        }""")
+    assert page.locator("#lookout").evaluate("""c => {
+        const data=c.getContext('2d').getImageData(665,255,180,280).data;
+        let gold=0;
+        for(let i=0;i<data.length;i+=4)
+            if(data[i]>data[i+2]+20 && data[i+3]>70)gold++;
+        return gold>100;
+    }""")
+    tap(.19, .4)
+    page.wait_for_timeout(200)
+    assert snowy(.19, .4)
+    tap(.76, .69)
+    tap(.76, .69)
+    page.wait_for_timeout(300)
+    assert snowy(.76, .69)
+    # One sparse pointer move must also fill in the intervening path.
+    page.mouse.down()
+    page.mouse.move(window["x"] + window["width"] * .22, window["y"] + window["height"] * .69)
+    page.mouse.up()
+    page.wait_for_timeout(2000)
+    assert snowy(.22, .69)
+    # Check the air above the middle of the swipe on both views. A ground
+    # highlight alone, or restarting snowfall only at the ends, cannot pass.
+    for canvas, x, y in ((page.locator("#lookout"), 750, 690), (overlay, 800, 640)):
+        assert canvas.evaluate("""(c, [x, y]) => {
+            const data=c.getContext('2d').getImageData(x-100,y-270,200,250).data;
+            let pixels=0;
+            for(let i=3;i<data.length;i+=4)
+                if(data[i]>90 && data[i-1]>=data[i-3])pixels++;
+            return pixels>500;
+        }""", [x, y])
+    expect(page.locator("#gifts-total")).to_have_text("1회")
+    expect(wall.locator("#gifts-value")).to_have_text("1회")
+    page.locator("#gifts-minus").click()
+    page.locator("#entry-tab").click()
     for field, value in (("sales", "1건"), ("gifts", "1회")):
         page.locator("#" + field + "-plus").click()
         expect(wall.locator("#" + field + "-value")).to_have_text(value)
