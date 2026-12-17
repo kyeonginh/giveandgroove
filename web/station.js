@@ -1,6 +1,6 @@
 import {bulbs,bulbBoost} from '../docs/village/town/tree-trimmings.js';
 import {drawGiftStar} from '../docs/village/town/ending.js';
-import {paintLookout,wallPoint,treeCamera} from './lookout.js';
+import {paintLookout,wallPoint,treeCamera,snowDepth,groundY} from './lookout.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const duration=15000;
@@ -36,22 +36,40 @@ function illuminate(ctx,{tree,star,topper},age,fade,project){
   ctx.restore();
 }
 
-// Three depths, with a few larger flakes crossing in front of the village.
+// Distant flakes land earlier in the picture. Larger, closer ones pass
+// the camera. Every layer keeps moving at its own speed as the storm ends.
 function townSnow(){
-  const drift=Array.from({length:245},()=>{
-    const z=Math.random()**2;
-    return {x:Math.random(),y:Math.random(),phase:Math.random()*tau,
-      r:1.35+z*3.75,speed:.064+.067*z,opacity:.48+.42*z};
+  const soft=document.createElement('canvas');
+  soft.width=soft.height=32;
+  const brush=soft.getContext('2d');
+  const lens=brush.createRadialGradient(16,16,0,16,16,16);
+  lens.addColorStop(0,'#f6fcff');lens.addColorStop(.52,'#f6fcffdd');lens.addColorStop(1,'#f6fcff00');
+  brush.fillStyle=lens;brush.fillRect(0,0,32,32);
+  const drift=Array.from({length:300},()=>{
+    const z=Math.random()**1.35,depth=300+z*760;
+    // Stagger the last landing rather than accelerating the whole sky at once.
+    const y=Math.random(),end=duration-Math.random()*1900;
+    const cycles=Math.random()<.55?2:3;
+    return {x:Math.random(),y,phase:Math.random()*tau,end,
+      depth,tablet:groundY(depth),wall:450+(depth-450)*1.22,
+      r:1.2+z*z*3.65,speed:(cycles-y)/end,opacity:.44+.48*z};
   });
-  return (ctx,w,h,age,fade)=>{
+  return (ctx,w,h,age,blocked,project)=>{
     const t=reduced.matches?0:age/1000;
-    const power=clamp(age/650)*fade;
     ctx.fillStyle='#f6fcff';
     for(const f of drift){
-      const x=(f.x+t*.011+.017*Math.sin(f.phase+t*1.2)+1)%1;
-      const y=(f.y+t*f.speed)%1;
-      ctx.globalAlpha=power*f.opacity*clamp(Math.min(y,1-y)*14);
-      ctx.beginPath();ctx.arc(x*w,y*h,f.r,0,tau);ctx.fill();
+      if(age>=f.end)continue;
+      const x=w*((f.x+t*.011+.017*Math.sin(f.phase+t*1.2)+1)%1);
+      const floor=Math.min(h+6,project?f.wall:f.tablet);
+      const y=((f.y+t*1000*f.speed)%1)*floor;
+      if(blocked?.(x,y,f.depth))continue;
+      ctx.globalAlpha=f.opacity;
+      if(f.depth>900){
+        const r=f.r*1.45;
+        ctx.drawImage(soft,x-r,y-r,2*r,2*r);
+      }else{
+        ctx.beginPath();ctx.arc(x,y,f.r,0,tau);ctx.fill();
+      }
     }
     ctx.globalAlpha=1;
   };
@@ -61,18 +79,38 @@ function townSnow(){
 // A flake keeps its own landing point, including after the finger moves away.
 function snowField(){
   const flakes=[],drift=townSnow();
-  let target,emitted=0,carry=0;
+  // Limit births, never remove an airborne flake to make room for a swipe.
+  // At most 950 + 260/s * 4.95s flakes can be alive at once.
+  const burst=950;
+  let masks,target,emitted=0,carry=0,budget=burst,refill=0;
   const rand=Math.random;
+  function reserve(count,at){
+    if(at>refill){
+      budget=Math.min(burst,budget+(at-refill)*.26);
+      refill=at;
+    }
+    const n=Math.min(count,Math.floor(budget));
+    budget-=n;
+    return n;
+  }
   function spawn(x,y,at,alongPath){
-    const depth=rand()**1.6;
-    const life=3700+rand()*1600+(1-depth)*1150;
-    const height=230+rand()*155;
+    const weight=rand()**1.6;
+    const life=3300+rand()*950+(1-weight)*700;
+    // Late touches start closer to the ground so they can land within 15s.
+    const settleTime=1850+rand()*1050;
+    const height=(230+rand()*155)*clamp((duration-at)/settleTime);
     const p=alongPath?rand()*.74:rand()*.18;
-    const origin={x,y};
+    // Project each landing point independently so a single flurry can
+    // straddle the tree, with some flakes in front and some behind.
+    const dx=(rand()+rand()+rand()-1.5)*82,dy=(rand()+rand()-1)*56;
+    const origin={x:x+dx/1500,y:y+dy/1000};
+    const wall=wallPoint({x,y},dx,dy);
+    const distance=clamp(wall.depth/900);
     flakes.push({
-      origin,wall:wallPoint(origin),at,life,height,p,
-      dx:(rand()+rand()+rand()-1.5)*82,dy:(rand()+rand()-1)*56,
-      size:1.65+depth*2.95,sway:5+rand()*14,phase:rand()*tau
+      origin,wall,at,life,height,p,settleTime:Math.min(settleTime,duration-at),
+      size:(1.6+weight*2.8)*(.73+.56*distance),
+      opacity:.62+.21*weight+.16*distance,
+      sway:5+rand()*14,phase:rand()*tau
     });
   }
   function steer(x,y,at,drag){
@@ -80,7 +118,7 @@ function snowField(){
     target={x,y};
     if(!drag||!prev){
       // A separate tap starts locally, without drawing a line between taps.
-      const seed=prev?125:230;
+      const seed=reserve(prev?125:230,at);
       for(let i=0;i<seed;i++)spawn(x,y,at,true);
       carry=0;
       emitted=at;
@@ -88,36 +126,43 @@ function snowField(){
     }
     const distance=Math.hypot((x-prev.x)*1500,(y-prev.y)*1000);
     if(!distance)return;
-    const spacing=2.3;
-    for(let d=spacing-carry;d<=distance;d+=spacing){
-      const k=d/distance;
+    // Distribute even a limited batch across the entire pointer segment.
+    const count=carry+Math.max(distance/2.3,Math.min(100,at-emitted)/4);
+    carry=count%1;
+    emitted=at;
+    const n=reserve(Math.floor(count),at);
+    for(let i=0;i<n;i++){
+      const k=(i+.5)/n;
       spawn(prev.x+(x-prev.x)*k,prev.y+(y-prev.y)*k,at,true);
     }
-    carry=(carry+distance)%spacing;
   }
   function update(age){
     if(!target)return;
     // Reuse the storage and compute the drift once for both views.
-    // Under very fast scribbling retire the oldest flakes first. Always
-    // reserve room for the newest stroke instead of stalling the emitter.
     let n=0;
-    for(let i=Math.max(0,flakes.length-1800);i<flakes.length;i++){
+    for(let i=0;i<flakes.length;i++){
       const f=flakes[i];
       const elapsed=age-f.at;
-      const progress=f.p+elapsed/f.life;
+      if(elapsed<0){flakes[n++]=f;continue;}
+      // Keep full contrast until contact. The last flakes drop into their
+      // landing points instead of fading out together with the tree lights.
+      const settle=clamp(1-(duration-age)/f.settleTime);
+      const progress=f.p+elapsed/f.life+settle*settle;
       if(progress>=1)continue;
       const t=(reduced.matches?0:elapsed)*.001;
-      f.x=f.dx+f.sway*Math.sin(f.phase+t*1.38)+8*Math.sin(t*.9+f.origin.y*4);
-      f.y=f.dy-f.height*(1-(reduced.matches?f.p:progress));
-      f.alpha=clamp((1800-flakes.length+i)/300)*clamp(elapsed/190)*clamp((1-progress)*7)*(.49+.11*f.size);
+      const fall=reduced.matches?f.p:progress;
+      const wind=reduced.matches?0:Math.sin(age*.0016+f.origin.y*5);
+      f.x=f.sway*Math.sin(f.phase+t*1.38)+13*wind*(1-fall);
+      f.y=-f.height*(1-fall)*(.88+.12*fall);
+      f.radius=f.size*(.92+.08*Math.cos(f.phase+t*5));
       flakes[n++]=f;
     }
     flakes.length=n;
     // Bound catch-up after returning from a background tab.
     emitted=Math.max(emitted,age-100);
-    while(emitted+5<=age){
-      emitted+=5;
-      spawn(target.x,target.y,emitted,false);
+    while(emitted+4<=age){
+      emitted+=4;
+      if(reserve(1,emitted))spawn(target.x,target.y,emitted,false);
     }
   }
   function draw(canvas,age,project,lights){
@@ -126,27 +171,35 @@ function snowField(){
     if(!age)return;
     const fade=clamp((duration-age)/1200);
     if(lights)illuminate(ctx,lights,age,fade,project);
-    drift(ctx,width,height,age,fade);
+    const blocked=project?masks?.wall:masks?.tablet;
+    drift(ctx,width,height,age,blocked,project);
     if(!target)return;
-    const point=project?wallPoint(target):target;
-    ctx.save();
-    ctx.translate(point.x*width,point.y*height);
-    ctx.scale(1,.54);
-    const frost=ctx.createRadialGradient(0,0,0,0,0,118);
-    frost.addColorStop(0,'#e4f4ff56');frost.addColorStop(1,'#d4ebff00');
-    ctx.globalAlpha=fade;ctx.fillStyle=frost;ctx.fillRect(-118,-118,236,236);
-    ctx.restore();
+    // Only the person controlling the tablet needs a touch indicator.
+    if(!project){
+      ctx.save();
+      ctx.translate(target.x*width,target.y*height);
+      ctx.scale(1,.54);
+      const frost=ctx.createRadialGradient(0,0,0,0,0,118);
+      frost.addColorStop(0,'#e4f4ff56');frost.addColorStop(1,'#d4ebff00');
+      ctx.globalAlpha=fade;ctx.fillStyle=frost;ctx.fillRect(-118,-118,236,236);
+      ctx.restore();
+    }
     ctx.fillStyle='#f4fbff';
     for(const f of flakes){
-      if(!f.alpha)continue;
+      if(!f.radius)continue;
       const pos=project?f.wall:f.origin;
-      ctx.globalAlpha=fade*f.alpha;
-      ctx.beginPath();ctx.arc(pos.x*width+f.x,pos.y*height+f.y,f.size,0,tau);ctx.fill();
+      const scale=project?1:f.wall.scale/1.22;
+      const x=pos.x*width+f.x*scale,y=pos.y*height+f.y*scale;
+      if(blocked?.(x,y,f.wall.depth))continue;
+      ctx.globalAlpha=f.opacity;
+      ctx.beginPath();ctx.arc(x,y,f.radius*scale,0,tau);ctx.fill();
     }
     ctx.globalAlpha=1;
   }
-  function reset(){flakes.length=0;target=null;carry=emitted=0;}
-  return {steer,update,draw,reset,get target(){return target;}};
+  function reset(){flakes.length=0;masks=target=null;carry=emitted=refill=0;budget=burst;}
+  return {steer,update,draw,reset,get target(){return target;},
+    setScene(actors,tree){masks=snowDepth(actors,tree);}
+  };
 }
 
 export function setupStation({submit}){
@@ -156,7 +209,10 @@ export function setupStation({submit}){
   let overlay,wall,lights,gesture,start,frame,locked=true;
   const visible=()=>!tablet.hidden&&!locked;
   function refresh(){
-    if(visible()&&wall?.lookout)paintLookout(el('scene'),wall.lookout());
+    if(!visible()||!wall?.lookout)return;
+    const scene=wall.lookout();
+    paintLookout(el('scene'),scene);
+    if(start!=null)snow.setScene(scene.actors,wall.treeLights.tree);
   }
   function draw(age=0){
     snow.update(age);

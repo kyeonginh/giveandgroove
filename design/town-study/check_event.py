@@ -217,8 +217,16 @@ def check_preview(browser, base):
         depth = h/(.73*.94+.00047*h)
         u = 800+(x-.5)*1500*(1-.00047*depth)/.94*1.22
         v = 450+(depth-450)*1.22
-        return overlay.evaluate("""(c, [u, v]) => c.getContext('2d')
-            .getImageData(u, v, 1, 1).data[3] > 10""", [u, v])
+        # Look for bright flakes in the air, not a touch marker on the floor.
+        return overlay.evaluate("""(c, [u, v]) => {
+            const ctx=c.getContext('2d');
+            const air=ctx.getImageData(u-80,v-230,160,210).data;
+            const ground=ctx.getImageData(u-40,v,80,35).data;
+            let bright=0,clear=0;
+            for(let i=3;i<air.length;i+=4)if(air[i]>145)bright++;
+            for(let i=3;i<ground.length;i+=4)if(!ground[i])clear++;
+            return bright>600 && clear>ground.length/8;
+        }""", [u, v])
     tap(.19, .4)
     assert not snowy(.19, .4)
     expect(lever).to_be_enabled()
@@ -279,6 +287,23 @@ def check_preview(browser, base):
                 if(data[i]>90 && data[i-1]>=data[i-3])pixels++;
             return pixels>500;
         }""", [x, y])
+    # A flurry behind the fir must disappear behind its needles, then
+    # cross the same pixels in front when the landing point moves nearer.
+    def flakes_on_fir():
+        return [canvas.evaluate("""(c, [x, y]) => {
+            const data=c.getContext('2d').getImageData(x-26,y-48,52,67).data;
+            let white=0;
+            for(let i=0;i<data.length;i+=4)
+                if(data[i+3]>140 && data[i+2]>=data[i] && data[i]>170)white++;
+            return white;
+        }""", [x,y]) for canvas,x,y in ((overlay,805,411),(page.locator("#lookout"),756,414))]
+    tap(.505,.46)
+    page.wait_for_timeout(1300)
+    behind=flakes_on_fir()
+    tap(.505,.60)
+    page.wait_for_timeout(2200)
+    front=flakes_on_fir()
+    assert all(a < b*.4 and b>150 for a,b in zip(behind,front)), (behind,front)
     expect(page.locator("#gifts-total")).to_have_text("1회")
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     page.locator("#gifts-minus").click()

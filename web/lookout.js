@@ -1,13 +1,19 @@
 // The observatory looks down from the near edge of the same village. Project
 // each street row by depth, then place the wall's actual upright shop sprites.
 const scale=y=>.94/(1-.00047*y);
-const groundY=y=>110+.73*y*scale(y);
+export const groundY=y=>110+.73*y*scale(y);
 const clamp=n=>Math.max(0,Math.min(1,n));
-export function wallPoint(point){
+export function wallPoint(point,dx=0,dy=0){
   const h=point.y*1000-110;
   const y=h/(.73*.94+.00047*h);
-  const x=(point.x-.5)*1500/scale(y);
-  return {x:clamp(.5+x*1.22/1600),y:clamp(.5+(y-450)*1.22/900)};
+  const offset=(point.x-.5)*1500,x=offset/scale(y);
+  // Clamp the center only. Clamping each flake would pile them up along an edge.
+  const row=h+dy,depth=row/(.73*.94+.00047*row);
+  return {
+    x:clamp(.5+x*1.22/1600)+((offset+dx)/scale(depth)-x)*1.22/1600,
+    y:clamp(.5+(y-450)*1.22/900)+(depth-y)*1.22/900,
+    depth,scale:scale(depth)
+  };
 }
 
 export function paintLookout(canvas,{road,actors}){
@@ -39,4 +45,46 @@ export function paintLookout(canvas,{road,actors}){
 export function treeCamera(ctx,[x,y]){
   const s=scale(y);
   ctx.translate(750+(x-800)*s,groundY(y));ctx.scale(s,s);
+}
+
+// Store the ground depth of the nearest solid sprite at each pixel. Build once
+// per scene change, so flakes only need a lookup as they pass a roof or branch.
+export function snowDepth(actors,tree){
+  function canvas(width,height){
+    const c=document.createElement('canvas');
+    c.width=width;c.height=height;
+    return c.getContext('2d',{willReadFrequently:true});
+  }
+  const tablet=canvas(1500,1000),wall=canvas(1600,900);
+  const tile=canvas(144,144),fir=canvas(200,260);
+  wall.translate(800,450);wall.scale(1.22,1.22);wall.translate(-800,-450);
+  for(const {p,paint} of actors){
+    const [x,y]=p;
+    const stamp=x===tree[0]&&y===tree[1]?fir:tile;
+    const {width,height}=stamp.canvas;
+    const left=x-width/2,top=y-height+38;
+    stamp.clearRect(0,0,width,height);
+    stamp.save();stamp.translate(-left,-top);paint(stamp);stamp.restore();
+    stamp.save();
+    stamp.globalCompositeOperation='source-in';
+    stamp.fillStyle='rgb('+Math.round(y*255/900)+' 0 0)';
+    stamp.fillRect(0,0,width,height);
+    stamp.restore();
+    wall.drawImage(stamp.canvas,left,top);
+    tablet.save();
+    treeCamera(tablet,p);
+    tablet.drawImage(stamp.canvas,left-x,top-y);
+    tablet.restore();
+  }
+  function sampler(c){
+    const {width,height}=c.canvas;
+    const data=c.getImageData(0,0,width,height).data;
+    return (x,y,depth)=>{
+      if(x<0||x>=width||y<0||y>=height)return false;
+      const i=4*(Math.floor(y)*width+Math.floor(x));
+      // Translucent halos and shadows do not block the snow.
+      return data[i+3]>175 && data[i]*900/255>depth+2;
+    };
+  }
+  return {tablet:sampler(tablet),wall:sampler(wall)};
 }
