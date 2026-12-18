@@ -457,6 +457,17 @@ function paint(t,ms=filmTime(t),capture=false) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
   if(!capture){playerControls(ms);stage.classList.toggle('in-ending',film);}
   const shot=endingShot(ms,town,motion.matches,route);
+  // The opaque sky covers the frame after the ascent. Keep the constellation
+  // and credits moving without rebuilding the entire hidden town on every frame.
+  if(capture && shot.flight===1 && !starStudy){
+    if(lane)lane.canvas.hidden=true;
+    ctx.save();
+    frameCamera(ctx,shot,W,H);
+    drawSky(ctx,shot,W,H);
+    ctx.restore();
+    showCredits(shot.credits);
+    return;
+  }
   const depth=clamp(state.gifts/150);
   const sales = film ? state.sales : salesAt(t);
   let residents;

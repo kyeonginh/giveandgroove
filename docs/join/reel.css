@@ -16,6 +16,7 @@ body.reel[data-page] {
   text-align:center;
 }
 .reel main {
+  position:relative;
   max-width:490px;
   min-height:100svh;
   overflow:clip;
@@ -24,6 +25,13 @@ body.reel[data-page] {
 }
 .reel header {position:relative;min-height:44px;padding:0;margin-bottom:clamp(8px,1.6svh,16px)}
 .reel header img {width:clamp(118px,19svh,162px)}
+/* Keep the loading mark centered. Once ready the logo signs off below the controls. */
+.reel main:has(#content:not([hidden])) header {
+  position:static;order:1;margin:clamp(12px,3svh,32px) auto 0;
+}
+.reel main:has(#content:not([hidden])) .brand img {display:block;width:clamp(110px,16svh,142px)}
+.reel main:has(#content:not([hidden])) #sound {top:max(12px,env(safe-area-inset-top));right:12px}
+.reel main:has(#content:not([hidden])) #connection {top:4px;left:50%;transform:translateX(-50%)}
 .reel #connection {position:absolute;top:100%;z-index:1;color:#ffe7b3;font-size:.8rem;background:#04261d}
 /* Avoid a centered header or reconnect notice flashing during a quick restore. */
 .reel main:has(#content[hidden]):has(#status:empty) header,
