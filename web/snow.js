@@ -62,23 +62,22 @@ export function snowField(seed=String(Math.random()),scene){
     return state/4294967296;
   }
   const flakes=[];
-  // Limit births, never remove an airborne flake to make room for a swipe.
-  // Refill more slowly than the maximum drag rate so long strokes stay light.
-  const burst=950;
-  let target,lastTouch=-Infinity,carry=0,budget=burst,refill=0;
-
-  function reserve(count,at){
-    if(at>refill){
-      budget=Math.min(burst,budget+(at-refill)*.19);
-      refill=at;
-    }
-    const n=Math.min(count,Math.floor(budget));
-    budget-=n;
-    return n;
+  let target,lastTouch=-Infinity,carry=0;
+  // Keep rapid taps and long swipes independent of continuous snowfall.
+  function allowance(capacity,rate){
+    let available=capacity,last=0;
+    return (count,at)=>{
+      available=Math.min(capacity,available+Math.max(0,at-last)*rate);
+      last=at;
+      const n=Math.min(count,Math.floor(available));
+      available-=n;
+      return n;
+    };
   }
+  const taps=allowance(250,.32),swipeExtra=allowance(360,.08);
   function spawn(x,y,at,alongPath){
     const weight=rand(),phase=rand()*tau;
-    const dx=(rand()+rand()+rand()-1.5)*89,dy=(rand()+rand()-1)*62;
+    const dx=(rand()+rand()+rand()-1.5)*55,dy=(rand()+rand()-1)*38;
     const origin={x:x+dx/1500,y:y+dy/1000};
     const wall=wallPoint({x,y},dx,dy);
     const depth=clamp(wall.depth/900);
@@ -91,7 +90,7 @@ export function snowField(seed=String(Math.random()),scene){
     const height=(254+rand()*155)*life/full;
     flakes.push({
       origin,wall,at,life,height,phase,near,size,
-      sway:9+rand()*21,frequency:.94+rand()*.86,spin:.74+rand()*1.65,
+      sway:6+rand()*13,frequency:.94+rand()*.86,spin:.74+rand()*1.65,
       opacity:.48+.30*weight+.19*depth,
       worldX:800+(wall.x-.5)*1600/1.22
     });
@@ -102,16 +101,18 @@ export function snowField(seed=String(Math.random()),scene){
     const prev=target,elapsed=at-lastTouch;
     target={x,y};lastTouch=at;
     if(!drag||!prev){
-      const count=reserve(190,at);
+      const count=taps(125,at);
       for(let i=0;i<count;i++)spawn(x,y,at,true);
       carry=0;
       return;
     }
     const distance=Math.hypot((x-prev.x)*1500,(y-prev.y)*1000);
-    const count=carry+Math.max(distance/2.3,Math.min(140,elapsed)/4);
+    // Emit 250 flakes per second while held, independent of the input rate.
+    const count=carry+Math.max(0,Math.min(160,elapsed))*.25;
     carry=count%1;
+    const base=Math.floor(count);
     // Keep a visible leading edge even when a quick swipe arrives in one packet.
-    const total=reserve(Math.floor(count)+(distance>140?72:0),at);
+    const total=base+swipeExtra(Math.max(0,Math.floor(distance/2.3)-base),at);
     const tip=distance>140?Math.min(72,Math.floor(total*.25)):0;
     for(let i=0;i<tip;i++)spawn(x,y,at,true);
     const n=total-tip;
@@ -125,7 +126,7 @@ export function snowField(seed=String(Math.random()),scene){
     const seconds=reduced.matches?0:age*.001;
     const strand=clamp(age/1050)*strandLight(age),star=clamp((age-1050)/550)*starLight(age);
     // Broad gusts travel through the scene. Each flake turns at its own rate.
-    const wind=26*Math.sin(seconds*1.06)+12*Math.sin(seconds*.61+.6);
+    const wind=16*Math.sin(seconds*1.06)+7*Math.sin(seconds*.61+.6);
     let n=0;
     for(const f of flakes){
       const elapsed=age-f.at;
@@ -136,8 +137,8 @@ export function snowField(seed=String(Math.random()),scene){
       const a=f.phase+t*f.frequency;
       const turn=f.phase+t*f.spin;
       const glide=1-p*p;
-      const wave=wind+14*Math.sin(seconds*1.32+f.origin.y*4-f.origin.x*2);
-      f.x=reduced.matches?0:glide*(wave+f.sway*Math.sin(a)+6*Math.cos(2.1*a));
+      const wave=wind+9*Math.sin(seconds*1.32+f.origin.y*4-f.origin.x*2);
+      f.x=reduced.matches?0:glide*(wave+f.sway*Math.sin(a)+4*Math.cos(2.1*a));
       f.y=-f.height*(1-p)*(1+.047*p*Math.sin(a*1.6));
       const light=warmth(f.worldX+f.x/1.22,f.wall.depth+f.y/1.22,f.wall.depth,strand,star);
       f.tint=light>.78?3:light>.32?2:f.size<2.1?0:1;

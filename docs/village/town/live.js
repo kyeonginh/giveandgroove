@@ -245,13 +245,13 @@ function showCredits(progress) {
   credits.style.setProperty('--roll-top',(100*(1-roll))+'%');
   credits.style.setProperty('--roll-offset',(-100*roll)+'%');
 }
-function radial(x,y,rx,ry,color) {
+function radial(ctx,x,y,rx,ry,color) {
   ctx.save(); ctx.translate(x,y); ctx.scale(rx,ry);
   const g=ctx.createRadialGradient(0,0,0,0,0,1);
   for (const [at, shade] of color) g.addColorStop(at,shade);
   ctx.fillStyle=g; ctx.fillRect(-1,-1,2,2); ctx.restore();
 }
-function dot(x,y,r,color) {
+function dot(ctx,x,y,r,color) {
   ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
 }
 function giftLightAt(t) {
@@ -284,7 +284,7 @@ function treeUplight(count) {
   previousLitCount=count;
   return litTreePatch;
 }
-function drawTree(count,power,strand,yaw,giftGlow,giftAge) {
+function drawTree(ctx,count,power,strand,yaw,giftGlow,giftAge) {
   const [cx,base]=town.tree, h=base-town.star[1];
   const c=Math.cos(yaw),s=Math.sin(yaw);
   const rotate=p=>[c*p.x+s*p.z,-s*p.x+c*p.z];
@@ -293,7 +293,7 @@ function drawTree(count,power,strand,yaw,giftGlow,giftAge) {
     const x=cx+(dx+dz)*h*.70,y=base-p.y*h+(dx-dz)*h*.20;
     const on=count>0 && p.y<=bulbs[count-1].y;
     ctx.save();ctx.translate(x,y);ctx.rotate(p.tilt);ctx.scale(p.scale,p.scale);
-    if(on)radial(0,0,p.bow?14:11,p.bow?10:11,[[0,'#ffdd9de5'],[.45,'#ffd39650'],[1,'#ffbf6900']]);
+    if(on)radial(ctx,0,0,p.bow?14:11,p.bow?10:11,[[0,'#ffdd9de5'],[.45,'#ffd39650'],[1,'#ffbf6900']]);
     if(p.bow){
       const folds=ctx.createLinearGradient(-8,-3,8,3);
       folds.addColorStop(0,on?'#ef8b68':'#5a3331');folds.addColorStop(.35,on?'#9a2e39':'#392729');
@@ -301,14 +301,14 @@ function drawTree(count,power,strand,yaw,giftGlow,giftAge) {
       ctx.fillStyle=folds;ctx.beginPath();ctx.moveTo(0,0);
       ctx.bezierCurveTo(-12,-8,-12,5,0,0);ctx.bezierCurveTo(12,5,12,-8,0,0);
       for(const [a,b] of [[5,8],[2,7],[1,9],[0,2],[-4,8],[-5,6],[-7,7]])ctx.lineTo(a,b);
-      ctx.closePath();ctx.fill();dot(0,0,1.6,on?'#ffe1a2':'#665544');
+      ctx.closePath();ctx.fill();dot(ctx,0,0,1.6,on?'#ffe1a2':'#665544');
     }else if(on){
       const finish=ctx.createRadialGradient(-1,-1,0,0,0,3.8);
       finish.addColorStop(0,'#fff3d5');finish.addColorStop(.24,p.color);finish.addColorStop(.65,p.color);
-      finish.addColorStop(1,'#52352f');dot(0,0,3.8,finish);dot(-1,-1,.78,'#fff8e2');
+      finish.addColorStop(1,'#52352f');dot(ctx,0,0,3.8,finish);dot(ctx,-1,-1,.78,'#fff8e2');
     }else{
       ctx.globalAlpha=.32;
-      dot(0,0,3.8,p.color);
+      dot(ctx,0,0,3.8,p.color);
     }
     ctx.restore();
   }
@@ -330,8 +330,8 @@ function drawTree(count,power,strand,yaw,giftGlow,giftAge) {
       ? glint*Math.max(0,Math.cos(giftAge*.004+i*2.4))**6 : 0;
     const radius=4+.9*Math.sin(i*1.6)+3.7*boost+5*crest+2.8*glint+6*sparkle;
     ctx.globalAlpha=i<count?Math.min(1,power*.73+.47*boost):glint;
-    radial(x,y,radius,radius,[[0,'#fff6d3'],[.22,'#ffd196bd'],[.52,'#ffb85e40'],[1,'#ffa85900']]);
-    dot(x,y,.95+.48*boost+.55*crest+.75*glint+.9*sparkle,boost>.5?'#fff7dc':'#ffdc9e');
+    radial(ctx,x,y,radius,radius,[[0,'#fff6d3'],[.22,'#ffd196bd'],[.52,'#ffb85e40'],[1,'#ffa85900']]);
+    dot(ctx,x,y,.95+.48*boost+.55*crest+.75*glint+.9*sparkle,boost>.5?'#fff7dc':'#ffdc9e');
   }
   ctx.globalAlpha=1;
 }
@@ -486,7 +486,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   const spill=film?shot.plazaLight*(1-shot.flight):.4*giftGlow;
   if(spill){
     ctx.save();ctx.globalAlpha=spill;ctx.globalCompositeOperation='screen';
-    radial(...town.tree,144,74,[[0,'#ffc676aa'],[.54,'#f7ae535c'],[1,'#df984400']]);
+    radial(ctx,...town.tree,144,74,[[0,'#ffc676aa'],[.54,'#f7ae535c'],[1,'#df984400']]);
     ctx.restore();
   }
   pathLights.ground(ctx, sales);
@@ -537,11 +537,11 @@ function paint(t,ms=filmTime(t),capture=false) {
         ctx.drawImage(treeUplight(count),...town.treeGlowOrigin);
         ctx.restore();
       }
-      drawTree(count,treePower,ignition,shot.yaw,giftGlow,t-burstStart);
+      drawTree(ctx,count,treePower,ignition,shot.yaw,giftGlow,t-burstStart);
       const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
       if(gathered && shot.burst<1){
         const [x,y]=town.tree,r=(5+gathered*2)*(1-shot.burst);
-        radial(x,y,r,r*.70,[[0,'#fff3cd'],[.26,'#ffd790'],[1,'#ffbd6d00']]);
+        radial(ctx,x,y,r,r*.70,[[0,'#fff3cd'],[.26,'#ffd790'],[1,'#ffbd6d00']]);
       }
       continue;
     }
@@ -1050,9 +1050,13 @@ async function start(){
               else c.drawImage(scene['tree-occlusion'],...treeRect,...treeRect);
               const n=donationBulbs(gifts);
               if(n && !mask){
+                c.save();
                 c.globalCompositeOperation='lighter';
                 c.globalAlpha=.62;
                 c.drawImage(treeUplight(n),...town.treeGlowOrigin);
+                c.restore();
+                // Earned bulbs stay on beneath the tablet's temporary light sweep.
+                drawTree(c,n,1,0,0,0,0);
               }
             }else if(b.kind==='plaza')drawPlazaPiece(c,b.piece,route,depth,sales>0);
             else if(b.kind==='stone')drawBedFaces(c,b.stone.faces,route,depth);

@@ -232,6 +232,22 @@ def check_preview(browser, base):
     expect(station).to_have_attribute("data-phase", "off")
     expect(lever).to_be_disabled()
     expect(page.locator("#power-flag")).to_have_text("OFF")
+    # The tablet keeps the same earned lights as the wall, even when OFF.
+    # Sample the garland above the ground glow, outside the animation overlay.
+    def earned_lights(gifts):
+        page.locator("#gifts").evaluate("""(c, n) => {
+            c.value=n;
+            c.dispatchEvent(new Event('change'));
+        }""", gifts)
+        return page.locator("#scene").evaluate("""c => {
+            const data=c.getContext('2d').getImageData(658,240,180,285).data;
+            let gold=0;
+            for(let i=0;i<data.length;i+=4)
+                if(data[i]>168 && data[i+1]>112 && data[i]>data[i+2]*1.13)gold++;
+            return gold;
+        }""")
+    dark, partial, full, reset = [earned_lights(n) for n in (0, 76, 150, 0)]
+    assert dark == reset and dark < 400 < partial < full, (dark, partial, full, reset)
     page.locator("#power").click()
     expect(page.locator("#power-flag")).to_have_text("ON")
     expect(station).to_have_attribute("data-phase", "standby")

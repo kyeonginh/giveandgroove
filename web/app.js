@@ -261,7 +261,7 @@ function setupDonate(user){
     if(!wall?.lookout){status('마을을 불러오지 못했어요. 새로고침해 주세요.');return;}
     station.attach(null,wall);render();
   };
-  village.src='village/town/?wall=1&station=1&v=3';
+  village.src='village/town/?wall=1&station=1&v=4';
   return ({phase})=>{
     el('total').textContent=(summary?.totals.gifts||0)+'회';
     if(round!==control?.round){
@@ -561,7 +561,7 @@ function setupScreen(){
     receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1&v=64';
+  frame.src='village/town/?wall=1&v=65';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||
