@@ -150,16 +150,6 @@ function subscribe(user,role) {
   else if(page==='screen') setupScreen();
   else if(page==='gifts')render=setupDonate(user);
   else setupStaff(user);
-  if(page==='gifts'||page==='staff'){
-    const draw=render;
-    let timer;
-    render=()=>{
-      clearTimeout(timer);
-      const state=powerState();
-      draw(state);
-      if(state.until)timer=setTimeout(render,Math.max(10,state.until-now()));
-    };
-  }
   onValue(ref(db,'.info/serverTimeOffset'),s=>{clockOffset=s.val()||0;render();});
   onValue(ref(db,'.info/connected'),s=>{
     connected=s.val();
@@ -173,7 +163,6 @@ function subscribe(user,role) {
     if(!changed){render();return;}
     unsubscribe?.();
     summary=null;
-    if(page==='staff'||page==='gifts')watchPower();
     render();
     unsubscribe=onValue(path(eventPath()),snapshot=>{
       summary=summarize(snapshot.val());
@@ -183,7 +172,7 @@ function subscribe(user,role) {
 }
 
 async function start(){
-  const app = initializeApp(config, guest ? 'admission' : page==='staff' ? 'power' : 'operator');
+  const app = initializeApp(config, guest ? 'admission' : page==='staff' ? 'tally' : 'operator');
   if(guest && el('retry'))el('retry').onclick=()=>location.reload();
   auth=initializeAuth(app,{persistence:guest?browserLocalPersistence:browserSessionPersistence});
   db=getDatabase(app);
@@ -212,71 +201,61 @@ async function record(field,value,action='add',target) {
   await set(dest,{field,value,action,owner:auth.currentUser.uid,at:serverTimestamp(),...(target?{target}:{})});
 }
 
-// A grant and its immutable donation share a key. A second tablet cannot
-// consume the same grant, even after an undo, a refresh or a lost connection.
-let power,unwatchPower,powerFailed;
-const powerPath=()=>path('rounds/'+control.round+'/power');
-function watchPower(){
-  unwatchPower?.();
-  power=undefined;powerFailed=false;
-  unwatchPower=onValue(powerPath(),snapshot=>{
-    power=snapshot.val();render();
-  },()=>{powerFailed=true;render();});
-}
-function powerState(){
-  if(!connected||!summary||control.closed||power===undefined)return {phase:'locked'};
-  if(!power?.on||summary.undone.has(power.id))return {phase:'off'};
-  const event=summary.events.findLast(e=>e.id===power.id);
-  const until=event?event.at+15000:power.at+60000;
-  if(until<=now())return {phase:'off'};
-  return {phase:event?'snow':'standby',until};
-}
-
 function setupDonate(user){
   const village=el('village'),receipt=el('receipt');
-  let wall,applied,round,current,saving=false,lightTree;
-  const pending='위치 연동 대기 중입니다. 송출 화면에는 마을 전체에만 눈이 내려요.';
+  let wall,applied,round,current,saving=false,canTrack=false,trackingFailed=false;
+  const pending='눈 위치 연동 대기 중입니다. 송출 화면에는 마을 전체에 눈이 내려요.';
   const live=snowSender({
     begin(){
-      if(powerState().phase!=='standby'||saving)return;
-      current=power.id;
-      lightTree=summary.totals.gifts<150;
-      return {id:current,dest:path('rounds/'+control.round+'/snow')};
+      if(!canWrite()||!summary||saving)return;
+      // A completed pull creates one immutable event. Touches only update its trace.
+      const key=push(path(eventPath())).key;
+      current=canTrack?'snow_'+key:key;
+      return {id:current,dest:canTrack?path('rounds/'+round+'/snow'):null};
     },
     online:()=>connected&&!control.closed,
-    fail(){receipt.textContent='눈 위치 전송이 중단됐어요. 기부 횟수는 다시 입력하지 마세요.';}
+    fail(){
+      trackingFailed=true;
+      receipt.textContent='눈 위치 전송이 중단됐어요. 기부 횟수는 다시 입력하지 마세요.';
+    }
   });
   const station=setupStation({live,submit(){
-    const id=current;
-    status('');receipt.textContent='';saving=true;
+    const id=current,lightTree=summary.totals.gifts<150;
+    status('');receipt.textContent=canTrack?'':pending;saving=true;
     set(path(eventPath()+id),{field:'gifts',action:'add',value:1,owner:user.uid,at:serverTimestamp()})
       .catch(error=>{
-        if(current===id)station.clear();
+        if(current===id){current=null;station.clear();}
         fail(error,'기부 기록');
       }).finally(()=>{saving=false;render();});
     return lightTree;
   }});
   village.onload=async()=>{
     wall=await village.contentWindow.villageWall;
-    if(!wall?.lookout){status('마을을 불러오지 못했어요. 새로고침해 주세요.');return;}
+    if(!wall?.lookout){status('마을을 열 수 없어요. 새로고침해 주세요.');return;}
     station.attach(null,wall);render();
   };
   village.src='village/town/?wall=1&station=1&v=4';
-  return ({phase})=>{
+  return ()=>{
     el('total').textContent=(summary?.totals.gifts||0)+'회';
     if(round!==control?.round){
       receipt.textContent='';
       round=control?.round;current=applied=null;station.clear();
+      canTrack=trackingFailed=false;
       const checked=round;
-      if(checked)once(path('rounds/'+checked+'/snow')).catch(()=>{
-        if(checked===round&&!control.closed&&!powerFailed&&!receipt.textContent)receipt.textContent=pending;
+      // Older deployments accept donations but have no gesture channel.
+      // Use the normal town-wide snowfall in that case, never a second write.
+      if(checked)once(path('rounds/'+checked+'/snow')).then(()=>{
+        if(checked===round){canTrack=true;render();}
+      }).catch(()=>{
+        if(checked!==round)return;
+        trackingFailed=true;
+        if(!control.closed)receipt.textContent=pending;
+        render();
       });
     }
     if(control?.closed)receipt.textContent='행사가 마감됐어요.';
-    else if(powerFailed)receipt.textContent='직원 전원 연결 대기 중';
-    else if(receipt.textContent==='행사가 마감됐어요.')receipt.textContent='';
-    const locked=!wall||!summary||!canWrite();
-    if(locked){station.lock(true);return;}
+    else if(receipt.textContent==='행사가 마감됐어요.')receipt.textContent=trackingFailed?pending:'';
+    if(!wall||!summary||!canWrite()||(!canTrack&&!trackingFailed)){station.lock(true);return;}
     if(applied!==summary){
       const last=summary.events.findLast(e=>e.field==='gifts');
       if(current && last?.id!==current){
@@ -286,28 +265,16 @@ function setupDonate(user){
       applied=summary;
       station.refresh();
     }
-    if(current && power?.id!==current){
-      station.clear();current=null;
-    }
     station.lock(false);
-    station.power(phase==='standby');
   };
 }
 
 function setupStaff(user){
   const add=el('add'),undo=el('undo');
   let previous,lastRound;
-  const button=el('power'),field=button?'gifts':page;
-  if(button)button.onclick=()=>{
-    const {phase}=powerState();
-    if(!canWrite()||!['off','standby'].includes(phase))return;
-    const on=phase==='off';
-    const id=on?'snow_'+push(path(eventPath())).key:power.id;
-    el('receipt').textContent='';
-    operation(()=>set(powerPath(),{id,on,owner:user.uid,at:serverTimestamp()}));
-  };
+  const field=page==='staff'?'gifts':page;
   if(add)add.textContent=fields[field]+' +1'+units[field];
-  render=({phase}={})=>{
+  render=()=>{
     const total=summary?.totals[field] || 0;
     el('total').textContent=total+units[field];
     previous=summary?.events.findLast(e=>e.field===field && (e.action==='set' || (e.owner===user.uid && e.action==='add' && e.value===1)));
@@ -318,16 +285,6 @@ function setupStaff(user){
     if(lastRound!==control?.round || el('receipt').textContent==='행사가 마감됐어요.')el('receipt').textContent='';
     lastRound=control?.round;
     if(control?.closed)el('receipt').textContent='행사가 마감됐어요.';
-    if(button){
-      const on=phase==='standby'||phase==='snow';
-      button.disabled=disabled||phase==='locked'||phase==='snow';
-      button.setAttribute('aria-pressed',String(on));
-      el('state').textContent=on?'ON':'OFF';
-      el('action').textContent=phase==='snow'?'눈 내리는 중':phase==='standby'?'전원 끄기':'전원 켜기';
-      el('hint').textContent=control?.closed?'행사 마감':powerFailed?'Firebase 전원 규칙을 게시해 주세요.':
-        phase==='locked'?'전원 연결 중…':phase==='snow'?'15초가 지나면 자동으로 꺼져요.':
-        phase==='standby'?'60초 안에 아이패드 레버를 내려 주세요.':'한 번 켜면 한 명이 사용할 수 있어요.';
-    }
   };
   if(add)add.onclick=()=>operation(async()=>{
     await record(field,1);

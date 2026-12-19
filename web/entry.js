@@ -1,17 +1,13 @@
 import {createReel} from './reel.js';
 import {venues} from '../docs/village/town/admissions.js';
 
-
-
 // Both the real phone and preview use the same controls. Only the live caller
 // supplies persistence and a Firebase write.
 export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,root=document}) {
   const el=id=>root.getElementById(id);
-  const power=el('enter'),spin=el('spin');
-  const reel=createReel(el('venue'),spin,place);
+  const spin=el('spin'),send=el('send');
+  const reel=createReel(el('venue'));
   const storageKey='give-groove.pick.live';
-  const welcomeKey='give-groove.opened.live';
-  let opened=false,lightingTimer;
   let key,choice,rolling=false,pending=false,loaded=false;
   const content=el('content');
   function readPick(){
@@ -35,12 +31,8 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     const id=control && [uid,control.round,control.gate].join('/');
     if(id!==key){
       key=id;
-      clearTimeout(lightingTimer);
-      lightingTimer=null;
-      opened=false;
-      if(persist)try{opened=localStorage.getItem(welcomeKey)===key;}catch{}
       reel.stop();
-      el('lift').querySelector('.pop-away')?.remove();
+      for(const spark of content.querySelectorAll('.glint'))spark.remove();
       content.classList.remove('launch');
       rolling=pending=false;
       receipt=readPick();
@@ -48,7 +40,7 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
         receipt=null;
         try{localStorage.removeItem(storageKey);}catch{}
       }
-      choice=opened?receipt?.pick??null:null;
+      choice=receipt?.pick??null;
       status('');
     }
     const cached=!summary && receipt?.done;
@@ -59,22 +51,19 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     }
     if(entry && rolling){reel.stop();rolling=false;}
     const complete=entry && !pending;
-    const poweredPhase=lightingTimer?'lighting':rolling?'rolling':choice!=null?'ready':'start';
-    const phase=complete?'done':pending?'saving':opened?poweredPhase:'welcome';
+    const phase=complete?'done':pending?'saving':rolling?'rolling':choice!=null?'ready':'start';
     const locked=!summary || !canWrite() || pending || Boolean(entry);
     content.dataset.phase=phase;
     content.toggleAttribute('data-closed',Boolean(control?.closed));
-    power.disabled=locked;
-    power.setAttribute('aria-pressed',String(phase!=='welcome'));
-    el('power-label').textContent=phase==='welcome'?'Off':'On';
-    spin.disabled=!loaded || locked || (phase!=='start' && phase!=='ready');
-    el('spin-label').textContent=rolling?'Spinning…':choice!=null?'Spin Again':'Spin';
-    reel.allowLift(phase==='ready' && !locked,pending);
+    spin.disabled=!loaded || locked || rolling;
+    send.disabled=locked || phase!=='ready';
+    el('spin-label').textContent=rolling?'뽑는 중':choice!=null?'다시 뽑기':'뽑기';
+    el('send-label').textContent=pending?'보내는 중':'보내기';
     if(complete){
       if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
       reel.caption(entry.pick);
     }else if(loaded && !rolling){
-      reel.show(opened?choice:null);
+      reel.show(choice);
     }
 
     let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
@@ -87,15 +76,12 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     }else if(control?.closed){
       message='Entry is closed.';
       hint='입장이 마감됐어요.';
-    }else if(phase==='welcome'){
-      message='Enter to light the lantern.';
-      hint='버튼을 눌러 랜턴을 켜보세요.';
     }else if(rolling){
       message='Finding your building…';
       hint='어떤 건물이 나올까요?';
     }else if(choice!=null){
-      message='Swipe your building up to add it to the village, or spin again.';
-      hint='건물을 위로 밀어 마을에 넣어주세요. 마을에 넣은 뒤에는 바꿀 수 없어요.';
+      message='Send your building to the village, or spin again.';
+      hint='마을로 보내면 건물을 바꿀 수 없어요.';
     }
     el('instruction').textContent=message;
     el('hint').textContent=hint;
@@ -105,49 +91,22 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
   reel.ready.then(()=>{loaded=true;render();}).catch(error=>{
     if(content.dataset.phase!=='done')fail(error,'이미지');
   });
-  power.onclick=()=>{
-    if(power.disabled || power.hidden)return;
-    // Power is local. Only lifting the chosen building records an entry.
-    el('lift').querySelector('.pop-away')?.remove();
-    opened=!opened;
-    if(!opened){
-      clearTimeout(lightingTimer);
-      lightingTimer=null;
-      if(rolling || choice!=null){
-        const canvas=el('venue');
-        if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-          // Animate a snapshot so clearing the reel never races the next spin.
-          const copy=canvas.cloneNode(false);
-          copy.removeAttribute('id');
-          copy.getContext('2d').drawImage(canvas,0,0);
-          const effect=root.createElement('span');
-          effect.className='pop-away';
-          effect.setAttribute('aria-hidden','true');
-          effect.append(copy);
-          effect.onanimationend=effect.onanimationcancel=e=>{
-            if(e.animationName==='pop-away')effect.remove();
-          };
-          el('lift').append(effect);
-        }
-        reel.stop();
-        rolling=false;
-        choice=null;
-        if(receipt && !receipt.done){
-          receipt=null;
-          if(persist)try{localStorage.removeItem(storageKey);}catch{}
-        }
-      }
+  send.onclick=place;
+  function launch(){
+    content.classList.add('launch');
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const frame=content.querySelector('.globe-frame');
+    for(let i=0;i<18;i++){
+      const spark=root.createElement('span');
+      spark.className='glint';
+      spark.setAttribute('aria-hidden','true');
+      spark.style.left=48+(i%2?1:-1)*(3+6*Math.sin(i*1.2))+'%';
+      spark.style.top=50-i*2.7+'%';
+      spark.style.animationDelay=(260+i*22)+'ms';
+      spark.onanimationend=spark.onanimationcancel=()=>spark.remove();
+      frame.append(spark);
     }
-    reel.switchPower(opened);
-    if(persist)try{
-      if(opened)localStorage.setItem(welcomeKey,key);
-      else localStorage.removeItem(welcomeKey);
-    }catch{}
-    if(opened && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      lightingTimer=setTimeout(()=>{lightingTimer=null;render();},950);
-    }
-    render();
-  };
+  }
   spin.onclick=()=>{
     if(spin.disabled)return;
     rolling=true;
@@ -169,7 +128,7 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     try{
       const added=await submit(choice);
       // A restored entry or another tab winning the write must not replay the launch.
-      if(added && key===submitted)content.classList.add('launch');
+      if(added && key===submitted)launch();
     }catch(error){
       if(key===submitted)fail(error);
     }finally{

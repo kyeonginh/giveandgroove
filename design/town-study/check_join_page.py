@@ -22,7 +22,7 @@ with sync_playwright() as runner:
     page.goto(site + "/enter/", wait_until="domcontentloaded")
     try:
         page.wait_for_function("""() => document.getElementById('status').textContent ||
-            !document.getElementById('enter').disabled ||
+            !document.getElementById('spin').disabled ||
             document.getElementById('instruction').textContent.includes('Entry is closed')""",
             timeout=25000)
     except PlaywrightTimeoutError:
@@ -32,19 +32,16 @@ with sync_playwright() as runner:
     assert not page.locator("#venue").evaluate(has_art)
     assert not page.locator("#result").text_content()
     print("Globe is empty before Spin.")
-    print("Entry available:", page.locator("#enter").is_enabled())
+    print("Entry available:", page.locator("#spin").is_enabled())
     closed = "Entry is closed" in page.locator("#instruction").inner_text()
     print("Event closed:", closed)
-    if page.locator("#status").text_content() or not (closed or page.locator("#enter").is_enabled()):
+    if page.locator("#status").text_content() or not (closed or page.locator("#spin").is_enabled()):
         raise RuntimeError("Guest page did not open cleanly")
     if not closed:
-        page.get_by_role("button", name="Power", exact=True).click()
-        page.wait_for_selector('#content[data-phase="start"] #spin:enabled')
-        assert not page.locator("#venue").evaluate(has_art)
-        assert not page.locator("#result").text_content()
-        page.get_by_role("button", name="Spin", exact=True).click()
-        page.wait_for_selector('#content[data-phase="ready"] #lift[role=button]', timeout=12000)
-        assert page.get_by_role("button", name="Spin Again").is_visible()
+        assert page.locator("#send").is_disabled()
+        page.locator("#spin").click()
+        page.wait_for_selector('#content[data-phase="ready"] #send:enabled', timeout=12000)
+        assert page.locator("#spin-label").inner_text() == "다시 뽑기"
         assert page.locator("#venue").evaluate(has_art)
         assert page.locator("#result").text_content()
         page.wait_for_function("""() => performance.getEntriesByType('resource')

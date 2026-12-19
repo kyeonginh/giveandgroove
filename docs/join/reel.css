@@ -6,8 +6,8 @@ body.reel[data-page] {
   --display:Pixelify,VillageSans,sans-serif;
   --body:VillageSans,system-ui,sans-serif;
   --gold:#ffd68a;
-  --action-space:132px;
-  --action-gap:clamp(4px,1.2svh,12px);
+  --action-space:min(32vw,17.15svh,141px);
+  --action-gap:clamp(4px,1.2vw,6px);
   --art:min(112vw,60svh,494px);
   font:500 16px/1.48 var(--body);
   letter-spacing:-.012em;
@@ -27,22 +27,15 @@ body.reel[data-page] {
 .reel header img {width:clamp(118px,19svh,162px)}
 /* Keep the loading mark centered. Once ready the logo signs off below the controls. */
 .reel main:has(#content:not([hidden])) header {
-  position:static;order:1;margin:clamp(12px,3svh,32px) auto 0;
+  position:static;order:1;margin:clamp(16px,4svh,36px) auto 0;
 }
-.reel main:has(#content:not([hidden])) .brand img {display:block;width:clamp(110px,16svh,142px)}
-.reel main:has(#content:not([hidden])) #sound {top:max(12px,env(safe-area-inset-top));right:12px}
+.reel main:has(#content:not([hidden])) .brand img {display:block;width:clamp(100px,min(31vw,16svh),136px)}
 .reel main:has(#content:not([hidden])) #connection {top:4px;left:50%;transform:translateX(-50%)}
 .reel #connection {position:absolute;top:100%;z-index:1;color:#ffe7b3;font-size:.8rem;background:#04261d}
 /* Avoid a centered header or reconnect notice flashing during a quick restore. */
 .reel main:has(#content[hidden]):has(#status:empty) header,
 .reel #connection:not(:empty) {animation:waiting 1.5s step-end}
 @keyframes waiting {from{visibility:hidden}to{visibility:visible}}
-.reel #sound {
-  position:absolute;right:-6px;width:44px;height:44px;padding:0;
-  display:grid;place-items:center;border:0;background:none;color:inherit;
-}
-#sound svg {width:24px;height:24px}
-#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on {display:none}
 .reel #status {color:#ffdbb0;font-size:.95rem}
 .reel #retry {background:#143d2f;border-color:#cba462}
 /* Anchor the moving layers and name to the square illustration, independent of the viewport. */
@@ -71,14 +64,12 @@ body.reel[data-page] {
   clip-path:polygon(0 0,47% 9%,47% 100%,0 91%,0 0,62% 9%,100% 0,100% 91%,62% 100%,62% 9%);
   background:#fff2ab;
 }
-[data-phase=welcome] .globe {filter:brightness(.43) saturate(.65)}
-[data-phase=welcome] .lamplight {opacity:0}
-[data-phase=welcome] .glass {opacity:.35}
+.glass {opacity:.35}
 .glass {
   position:absolute;inset:5.8% 16.8% 35.3% 15.5%;overflow:hidden;
   clip-path:ellipse(50% 58% at 50% 58%);pointer-events:none;
 }
-#venue,.pop-away {
+#venue {
   position:absolute;bottom:1.8%;left:13%;width:70%;height:auto;filter:none;
 }
 [data-phase=ready] .glass,[data-phase=saving] .glass {
@@ -102,134 +93,55 @@ body.reel[data-page] {
 .message {display:grid;gap:3px;align-content:center;margin:0 auto;min-height:44px}
 #instruction {font-size:clamp(15px,4.2vw,18px);line-height:1.35;text-wrap:balance}
 #hint {font-size:clamp(13px,3.55vw,15px);color:#ccdbcc;text-wrap:balance}
-/* Brass fittings on a walnut escutcheon, sized independently of the artwork. */
+
+/* Two keys share the same brass bezel on the walnut base. */
 .reel-actions {
-  --brass:linear-gradient(135deg,#fff0b0,#bd742f 21%,#ffe592 43%,#a35520 75%,#f3bd62);
-  --metal:conic-gradient(from 20deg,#975021,#ffedac 14%,#b06c2d 29%,#88421b 40%,#ffe199 57%,#9c5425 72%,#fff0af 87%,#975021);
-  display:grid;grid-template-columns:1fr 1fr;place-items:center;
-  position:relative;margin:var(--action-gap) auto 10px;
-  width:min(100%,286px);height:122px;padding:9px 22px;
-  border:3px solid transparent;border-radius:32px;
-  background:linear-gradient(90deg,#35170970,transparent 35% 65%,#35170970) padding-box,
-    repeating-linear-gradient(177deg,#ffb27008 0 1px,transparent 1px 5px) padding-box,
-    linear-gradient(#78381e,#502415 60%,#421c0e) padding-box,var(--brass) border-box;
-  box-shadow:inset 0 0 0 2px #381709,inset 0 2px 8px #260e07,0 2px #682f12,0 6px #321509,0 13px 16px #0005;
-  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  display:flex;align-items:center;justify-content:center;
+  margin:var(--action-gap) auto 0;position:relative;
+  width:min(74vw,39.65svh,326px);height:var(--action-space);
+  container-type:inline-size;
+  border-radius:calc(var(--action-space)*.25);
+  background:repeating-linear-gradient(178deg,#ffca8305 0 1px,#16050408 2px 4px),
+    linear-gradient(118deg,#65331d,#87462c 30%,#4d2416 82%,#68351f);
+  box-shadow:inset 0 2px 3px #ffa96672,inset 0 -2px 4px #2b0b0399,0 0 0 2px #d8a761,0 6px 0 #55220e,0 12px 16px #0006;
+  user-select:none;-webkit-user-select:none;
 }
 .reel-actions:before,.reel-actions:after {
-  content:'';position:absolute;top:calc(50% - 4px);width:8px;height:8px;
-  border-radius:50%;background:linear-gradient(135deg,transparent 41%,#573314 44% 55%,transparent 59%),var(--brass);
-  box-shadow:0 0 0 1px #321806,0 2px 2px #0009;
+  content:'';width:2.6cqw;aspect-ratio:1;border-radius:50%;position:absolute;left:4.7%;
+  background:linear-gradient(130deg,#a46b35,#ffe9a7 40%,#40200d 43% 54%,#dc9f54 58%,#774219);
+  box-shadow:0 1px 2px black;
 }
-.reel-actions:before {left:10px}
-.reel-actions:after {right:10px}
-.reel-actions button,.reel #enter {
-  display:grid;place-items:center;align-content:center;gap:7px;
-  padding:0;margin:0;width:100%;height:100%;border:0;background:none;
-  font:650 16px/1.1 var(--body);color:#ffe4a8;text-shadow:0 1px 2px #1d0b04;
+.reel-actions:after {left:auto;right:4.7%}
+.reel-actions button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3cqw;width:39%;height:100%;padding:0;background:none;border:0;
+  font:710 max(13px,5.55cqw)/1.18 var(--body);letter-spacing:-.03em;color:inherit;
+  text-shadow:0 2px 2px #311408;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:opacity .23s,filter .23s;
 }
-.reel #enter span {margin:0;font-size:inherit}
-.reel-actions button:disabled {opacity:1}
-.socket {
-  width:46px;height:68px;padding:5px;border-radius:13px;
-  background:var(--brass);box-shadow:0 1px 0 #ffdf91,0 3px 4px #180b04;
+.reel-actions button:disabled {opacity:.55;filter:saturate(.4)}
+.reel-actions button:focus-visible {outline:2px solid #fff0bc;outline-offset:3px}
+.keycap {
+  display:grid;place-items:center;width:23.5cqw;aspect-ratio:1;position:relative;isolation:isolate;
+  border-radius:50%;transition:transform .13s;
+  background:linear-gradient(140deg,#fff0b9,#a66022 32%,#ffe1a2 58%,#743608 94%);
+  box-shadow:0 0 0 1cqw #271306,0 1.7cqw 1.2cqw #200900b8;
 }
-.rocker {
-  display:block;position:relative;height:100%;border:3px solid #210d07;border-radius:9px;
-  background:linear-gradient(#721311,#cf3220 18%,#fd6040 86%,#8d2016 88%);
-  box-shadow:inset 0 4px 6px #3b0706,0 2px 1px #5b290c;
+.keycap:before {
+  content:'';position:absolute;inset:1.96cqw;border-radius:50%;z-index:-1;
+  background:linear-gradient(#428671,#1a5647 55%,#10372b);
+  box-shadow:inset 0 1cqw 1.2cqw #ffffff55,inset 0 -1.6cqw 1.3cqw #0004,0 0 0 .6cqw #411d0b;
 }
-.rocker:before,.rocker:after {
-  content:'';position:absolute;left:50%;transform:translateX(-50%);
-}
-.rocker:before {top:8px;width:2px;height:10px;background:#fff0c0;border-radius:1px}
-.rocker:after {bottom:12px;width:8px;height:8px;border:2px solid #ffe9bc;border-radius:50%}
-[aria-pressed=true] .rocker {
-  background:linear-gradient(#ff9978,#fc5036 13%,#b3231b 64%,#720e0c);
-  box-shadow:inset 0 -5px 5px #470706,0 -2px 2px #572312;
-}
-[aria-pressed=true] .rocker:before {top:12px;background:#fff;box-shadow:0 0 5px 2px #ffdc73}
-[aria-pressed=true] .rocker:after {bottom:7px;border-color:#d5a183}
-#spin {touch-action:none;cursor:grab}
-#spin:disabled {cursor:default}
-#spin:active:not(:disabled){cursor:grabbing}
-.wheel {
-  display:grid;place-items:center;position:relative;width:70px;height:70px;border-radius:50%;
-  background:var(--metal);box-shadow:0 0 0 3px #281204,0 3px 0 3px #97653a,0 6px 7px #160903;
-}
-/* The toothed rim and brass reflections stay fixed to the case. */
-.wheel:before {
-  content:'';position:absolute;inset:3px;border-radius:50%;
-  background:repeating-conic-gradient(#883c13 0deg 2deg,#ffdd83 3deg 5deg,#c98735 6deg 9deg);
-  box-shadow:0 0 0 1px #592510,0 2px 4px #351503;
-}
-.wheel:after {
-  content:'';position:absolute;inset:8px;border-radius:50%;background:var(--metal);
-  box-shadow:0 0 0 1px #7a4314,inset 0 0 0 1px #ffefae;
-}
-.rotor {
-  position:absolute;z-index:1;inset:10px 26px;border-radius:6px;
-  background:radial-gradient(circle at 50% 17%,#fff4c2 2%,#eb452c 5%,#941b0e 9%,#ffe298 10%,transparent 12%),
-    linear-gradient(90deg,#7a3b13,#ffe299 18%,#f4b952 59%,#a85117 88%,#6f3009);
-  box-shadow:0 2px 3px #401500b0,inset 0 2px #fff0b5,inset 0 -3px #844014;
-}
-[data-phase=welcome] #spin,[data-phase=lighting] #spin {filter:brightness(.48) saturate(.65)}
-[data-phase=start] .wheel,[data-phase=rolling] .wheel {box-shadow:0 0 0 2px #ffdc83,0 0 16px #ffc4508c,0 5px 7px #1a0803}
-.glass[role=button] {
-  pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
-  -webkit-tap-highlight-color:transparent;
-}
-.glass:focus-visible {outline:none;box-shadow:inset 0 0 0 3px #fff3cf;border-radius:50%}
-.swipe-cue {
-  position:absolute;left:50%;top:10%;transform:translateX(-50%);display:none;
-  font:600 14px/1.25 var(--body);color:#ffe3a7;text-shadow:0 1px 3px #161007;
-  justify-items:center;gap:2px;pointer-events:none;
-}
-.glass[role=button]:not(.lifting) .swipe-cue {display:grid}
-[data-phase=saving] .swipe-cue {display:grid}
-[data-phase=saving] .swipe-cue > * {display:none}
-[data-phase=saving] .swipe-cue:after {content:'Adding…'}
-.glass.lifting {cursor:grabbing}
-.glass.armed #venue {filter:drop-shadow(0 4px 6px #ffd477aa)}
-.reel button:focus-visible {outline:2px solid #fff6d6;outline-offset:4px}
+#send .keycap:before {background:linear-gradient(#fc8060,#ce382a 55%,#921f14)}
+.reel-actions button:enabled:active .keycap {transform:translateY(1.35cqw)}
+.keycap svg {width:10.3cqw;stroke:currentColor;fill:none;stroke-width:2.45;stroke-linecap:round;stroke-linejoin:round}
 [data-phase=done] #venue {opacity:0}
 [data-phase=done] .reel-actions {display:none}
-[data-phase=done] .message {min-height:var(--action-space);align-content:start;margin-top:var(--action-gap)}
-[data-phase=done] #instruction {font:600 24px/1.15 var(--display);color:var(--gold)}
-
-/* Only the glass has drifting flakes. The nameplate and the venue remain sharp. */
+[data-phase=done] .message {min-height:var(--action-space);margin-top:var(--action-gap)}
+[data-phase=done] #instruction {font:600 clamp(19px,6.1vw,25px)/1.15 var(--display);color:var(--gold)}
 @media(prefers-reduced-motion:no-preference){
-  [data-phase=lighting] .lamplight {animation:ignite .95s both}
-  [data-phase=lighting] .globe {animation:dawn .74s .19s both}
-  [data-phase=lighting] .glass {animation:lit-flakes .75s both}
-  .rocker:before,.rocker:after {transition:top .13s,bottom .13s}
-  [data-phase=lighting] #spin {animation:show-spin .32s .63s both}
-  .glass:has(.pop-away) {opacity:1}
-  .pop-away {pointer-events:none;aspect-ratio:1}
-  .pop-away canvas {display:block;width:100%;transform-origin:50% 64%;animation:soften .16s ease-out both}
-  .pop-away:after {
-    content:'';position:absolute;inset:0;
-    background:url(rays.svg) center/contain no-repeat;
-    transform-origin:50% 65%;animation:pop-away .24s ease-out both;
-  }
-  @keyframes soften {
-    from {opacity:1;filter:blur(0)}
-    to {opacity:0;filter:blur(4px);transform:translateY(-1%) scale(1.025)}
-  }
-  @keyframes pop-away {
-    0% {opacity:0;transform:scale(.97)}
-    23% {opacity:1}
-    50% {opacity:1}
-    100% {opacity:0;transform:scale(1.16)}
-  }
-  @keyframes ignite {
-    0% {opacity:0}
-    23% {opacity:1;filter:drop-shadow(0 0 2cqw #ffb232) brightness(1.6)}
-    100% {opacity:1;filter:none}
-  }
-  @keyframes dawn {from{filter:brightness(.43) saturate(.65)}to{filter:none}}
-  @keyframes lit-flakes {from{opacity:.35}to{opacity:1}}
-  @keyframes show-spin {from{filter:brightness(.48) saturate(.65)}to{filter:none}}
+  [data-phase=rolling] #spin svg {animation:spin 1.05s linear infinite}
+  @keyframes spin {to{transform:rotate(360deg)}}
   .glass:before,.glass:after {
     content:'';position:absolute;inset:0 0 12%;
     clip-path:ellipse(50% 66% at 50% 66%);
@@ -241,20 +153,26 @@ body.reel[data-page] {
   }
   .glass:after {background-size:119px 121px;opacity:.56;animation-duration:6s;animation-delay:-4s}
   @keyframes drift {0%{background-position:0 0}50%{background-position:5px 60.5px}100%{background-position:0 121px}}
-  [data-phase=ready] #venue,[data-phase=saving] #venue {translate:0 var(--lift,0px)}
+
   [data-phase=ready] #venue {animation:land .36s ease-out;transform-origin:50% 93.75%}
-  [data-phase=ready] .glass:not(.lifting) #venue {transition:translate .24s ease-out}
-  .swipe-cue svg {animation:beckon 1.6s ease-out infinite}
-  @keyframes beckon {0%,100%{transform:translateY(2px)}45%{transform:translateY(-3px)}}
   @keyframes land {0%{transform:scale(.93)}38%{transform:scale(1.025,.97)}70%{transform:scale(.99,1.01)}}
   .launch[data-phase=done] .glass {overflow:visible;clip-path:none}
-  .launch[data-phase=done] #venue {animation:lift-off .8s both;transform-origin:50% 93.75%}
+  .launch[data-phase=done] #venue {animation:lift-off .92s both ease-in-out;transform-origin:50% 93.75%}
+  .launch[data-phase=done] .message {animation:arrived .35s .82s both}
+  @keyframes arrived {from{opacity:0;transform:translateY(6px)}}
   @keyframes lift-off {
-    0% {opacity:1;transform:translateY(var(--lift,0px));animation-timing-function:ease-out}
-    23% {opacity:1;transform:translateY(calc(var(--lift,0px) - 8px)) scale(1.04,.90);animation-timing-function:cubic-bezier(.44,0,.76,.55)}
-    70% {opacity:1;transform:translateY(-110%) scale(.77,.82);filter:drop-shadow(0 6px 10px #ffd888)}
-    100% {opacity:0;transform:translateY(calc(-100% - 48vh)) scale(.34)}
+    0% {opacity:1}
+    20% {opacity:1;transform:translateY(4%) scale(1.04,.9)}
+    40% {opacity:1;transform:translateY(-18%) scale(.94)}
+    100% {opacity:0;transform:translateY(-195%) scale(.35)}
   }
+  .glint {
+    position:absolute;pointer-events:none;width:3.6cqw;aspect-ratio:1;background:#ffe5a8;
+    clip-path:polygon(50% 0,61% 36%,100% 50%,61% 62%,50% 100%,38% 63%,0 50%,38% 37%);
+    animation:sparkle .52s both;
+  }
+  .glint:nth-child(3n){width:4.8cqw}
+  @keyframes sparkle {from{opacity:0;transform:scale(0)}50%{opacity:1}to{opacity:0;transform:translateY(-5cqw)}}
 }
 @media(max-height:650px){
   .reel header {margin-bottom:6px}

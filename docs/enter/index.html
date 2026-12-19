@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="../">
@@ -11,18 +11,13 @@
 <link rel="preload" as="image" href="/join/snow-globe.webp">
 <link rel="preload" as="image" href="/join/venues.webp?v=4">
 <link rel="stylesheet" href="event.css?v=5">
-<link rel="stylesheet" href="join/reel.css?v=15">
+<link rel="stylesheet" href="join/reel.css?v=16">
 </head>
 <body data-page="join" class="reel">
 <main>
 <header>
 <a class="brand"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a>
 <span id="connection"></span>
-<button id="sound" aria-label="Sound" aria-pressed="true" hidden>
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/>
-</svg>
-</button>
 </header>
 <p id="status" role="status" lang="ko"></p>
 <button id="retry" hidden>다시 시도 (Retry)</button>
@@ -30,7 +25,7 @@
 <script>
 if (new URLSearchParams(location.search).has('preview')) {
   const content=document.getElementById('content');
-  content.dataset.phase='welcome';
+  content.dataset.phase='start';
   content.hidden=false;
 } else {
   const brand=document.querySelector('.brand');
@@ -43,12 +38,6 @@ if (new URLSearchParams(location.search).has('preview')) {
   <img class="globe" src="join/snow-globe.webp" width="1254" height="1254" alt="">
   <div class="lamplight" aria-hidden="true"></div>
   <div class="glass" id="lift">
-    <span class="swipe-cue" aria-hidden="true">
-      <svg width="22" height="17" viewBox="0 0 22 17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-        <path d="m3 9 8-6 8 6M3 15l8-6 8 6"/>
-      </svg>
-      <span>Swipe up</span>
-    </span>
     <canvas aria-hidden="true" width="800" height="800" id="venue"></canvas>
   </div>
   <h1 id="result"></h1>
@@ -58,13 +47,13 @@ if (new URLSearchParams(location.search).has('preview')) {
   <small id="hint" lang="ko"></small>
 </div>
 <div class="reel-actions">
-  <button id="enter" aria-label="Power" aria-pressed="false" disabled>
-    <span class="socket" aria-hidden="true"><span class="rocker"></span></span>
-    <span id="power-label">Off</span>
-  </button>
   <button id="spin" disabled>
-    <span class="wheel" aria-hidden="true"><span class="rotor"></span></span>
-    <span id="spin-label">Spin</span>
+    <span class="keycap" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M22.8 12A9.15 9.15 0 1 0 21 20M23.3 4.5V12H16"/></svg></span>
+    <span id="spin-label">뽑기</span>
+  </button>
+  <button id="send" disabled aria-describedby="hint">
+    <span class="keycap" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M14 23V5M5.5 13.5 14 5l8.5 8.5"/></svg></span>
+    <span id="send-label">보내기</span>
   </button>
 </div>
 </section>
@@ -99,7 +88,7 @@ if(new URLSearchParams(location.search).has('preview')){
   });
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
   // WebKit resolves inline import() relative to /enter/ even with a base element.
-  import('/config.js').then(()=>import('/app.js?v=22')).catch(()=>{
+  import('/config.js').then(()=>import('/app.js?v=28')).catch(()=>{
     stalled('입장 화면을 불러오지 못했어요. 다시 시도해 주세요.');
   });
 }

@@ -12,7 +12,7 @@ const screens={
 };
 const routes={
   admin:['admin/','행사 관리'],screen:['screen/','송출 화면'],
-  staff:['staff/','기부 전원'],gifts:['donate/','기부 기록'],sales:['payment/','결제 기록']
+  staff:['staff/','기부 내역'],gifts:['donate/','기부 기록'],sales:['payment/','결제 기록']
 };
 
 function button(text,action,style=''){

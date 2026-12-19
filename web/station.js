@@ -38,12 +38,12 @@ function illuminate(ctx,{tree,star,topper},age){
   ctx.restore();
 }
 
-export function setupStation({submit,live,onPhase}){
+export function setupStation({submit,live}){
   document.querySelector('.station-mount').innerHTML=panel;
   const station=document.querySelector('.station'),tablet=station.closest('.tablet');
   const view=el('lookout'),lever=el('lever'),zoom=el('zoom-pad');
   let snow=snowField(),masks,contact;
-  let overlay,wall,lights,gesture,start,after,frame,locked=true,armed=false;
+  let overlay,wall,lights,gesture,start,after,frame,locked=true;
   const visible=()=>!tablet.hidden&&!locked;
   function refresh(){
     if(!visible()||!wall?.lookout)return;
@@ -59,32 +59,18 @@ export function setupStation({submit,live,onPhase}){
     }
     if(overlay)snow.draw(overlay,age,true,masks?.wall);
   }
-  const needle=el('needle');
-  function travel(value,age=0){
-    lever.style.transform='translateY('+(value*76/22*100)+'%)';
-    // Wind continuously on the pull. On return each tooth drops, then settles
-    // before the next second. Derive position from the same clock as the snow.
-    let position=value;
-    if(start!=null&&!reduced.matches){
-      const phase=age%1000;
-      const drop=clamp((phase-783)/84);
-      const settle=clamp((phase-867)/133);
-      const step=drop<1?1.19*drop*drop*(3-2*drop):
-        1+.19*Math.cos(tau*settle)*(1-settle)**2;
-      position=1-(Math.floor(age/1000)+step)*1000/duration;
-    }
-    needle.setAttribute('transform','rotate('+(120*position-60)+')');
+  const rail=lever.parentElement;
+  function travel(value){
+    rail.style.setProperty('--position',value);
   }
   function status(){
     const busy=start!=null;
-    el('power-flag').textContent=!locked&&(busy||armed)?'ON':'OFF';
-    station.dataset.phase=locked?'locked':busy?'snow':armed?'standby':'off';
+    station.dataset.phase=locked?'locked':busy?'snow':after!=null?'settling':'standby';
     station.classList.toggle('snowing',busy);
-    lever.disabled=locked||busy||!armed;
-    onPhase?.(station.dataset.phase);
+    lever.disabled=locked||busy||after!=null;
     view.tabIndex=busy?0:-1;
-    el('forecast').textContent=locked?(overlay?'엔딩 진행 중':'마을을 불러오는 중'):
-      busy?'눈을 내릴 곳을 누르거나 쓸어 주세요':armed?'전원이 켜졌어요. 레버를 끝까지 내려 주세요':'직원이 전원을 켤 때까지 기다려 주세요';
+    el('forecast').textContent=locked?(overlay?'엔딩 진행 중':'마을 연결 대기 중'):
+      busy?'눈을 내릴 곳을 누르거나 쓸어 주세요':after!=null?'눈이 그치고 있어요':'레버를 끝까지 내려 주세요';
   }
   function cancel(){
     gesture=null;station.classList.remove('pulling');
@@ -93,7 +79,7 @@ export function setupStation({submit,live,onPhase}){
   function clear(){
     cancelAnimationFrame(frame);
     contact=after=null;station.classList.remove('touched','afterglow');
-    start=null;armed=false;masks=null;live?.stop();cancel();draw();status();
+    start=null;masks=null;live?.stop();cancel();draw();status();
   }
   function animate(now){
     const age=Math.max(0,now-(start??after));
@@ -112,14 +98,13 @@ export function setupStation({submit,live,onPhase}){
       contact.last=age;
       sprinkle(contact.x,contact.y,true);
     }
-    travel(1-age/duration,age);draw(age);
+    travel(1-age/duration);draw(age);
     frame=requestAnimationFrame(animate);
   }
   function release(){
-    if(!visible()||!armed||start!=null)return;
+    if(!visible()||lever.disabled)return;
     const id=live?.begin();
     if(live&&!id){cancel();return;}
-    armed=false;
     snow=snowField(id,wall.treeLights);
     start=performance.now();
     cancel();travel(1);status();
@@ -164,9 +149,9 @@ export function setupStation({submit,live,onPhase}){
     sprinkle(clamp((prev?.x??.5)+offset[0]*.08),clamp((prev?.y??.5)+offset[1]*.08));
   };
   lever.onpointerdown=e=>{
-    if(!visible()||!armed||gesture||start!=null||e.button!==0||!e.isPrimary)return;
+    if(!visible()||lever.disabled||gesture||e.button!==0||!e.isPrimary)return;
     e.preventDefault();lever.setPointerCapture(e.pointerId);
-    gesture={id:e.pointerId,y:e.clientY,travel:lever.parentElement.getBoundingClientRect().height*.76};
+    gesture={id:e.pointerId,y:e.clientY,travel:rail.getBoundingClientRect().height*.83};
     station.classList.add('pulling');
   };
   const progress=e=>clamp((e.clientY-gesture.y)/gesture.travel);
@@ -197,7 +182,7 @@ export function setupStation({submit,live,onPhase}){
     tablet.hidden=!donate;
     el('entry-tab').setAttribute('aria-pressed',String(!donate));
     el('donate-tab').setAttribute('aria-pressed',String(donate));
-    if(start==null)clear();
+    if(!donate)contact=null;
     refresh();
   }
   if(!live){
@@ -211,13 +196,6 @@ export function setupStation({submit,live,onPhase}){
       wall=player;
       if(stage)overlay=snowOverlay(stage);
       if(!live)locked=station.inert=false;
-      status();
-    },
-    power(value){
-      if(locked||start!=null||armed===value)return;
-      if(after!=null)clear();
-      armed=value;
-      if(!armed)cancel();
       status();
     },
     lock(value){

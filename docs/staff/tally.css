@@ -1,0 +1,5 @@
+#content {width:min(100%,350px);margin:clamp(28px,10svh,108px) auto 0;text-align:center}
+#content h1 {font-size:24px;margin:0 0 23px}
+.tally {display:flex;align-items:center;gap:10px;border-top:1px solid #ebf9cf30;padding:15px 0;color:#c9ded1;font-size:15px}
+#total {color:#ffdfa5;font-size:21px}
+#undo {margin-left:auto;background:none;border:none;padding:8px 0 8px 8px;font-size:14px;box-shadow:none}

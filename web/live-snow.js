@@ -32,7 +32,7 @@ export function snowSender({begin,online,fail}){
     session.last=performance.now();
     snow.steer(x/1000,y/1000,at,drag);
     const current=session;
-    if(online()&&!current.failed){
+    if(current.dest&&online()&&!current.failed){
       set(current.dest,{id:current.id,trace:current.trace}).catch(error=>{
         if(session!==current||current.failed||at>duration-500)return;
         current.failed=true;fail(error);

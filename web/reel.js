@@ -35,21 +35,18 @@ function random(...exclude){
 }
 const delays=[65,55,55,55,55,55,55,55,55,55,60,65,70,80,95,115,140,180,235,315,445,645];
 
-function clicks(button){
+function clicks(){
   const Context=window.AudioContext || window.webkitAudioContext;
   let audio;
-  button.hidden=!Context;
-  const muted=()=>button.getAttribute('aria-pressed')==='false';
   function enable(){
-    if(!Context || muted())return;
+    if(!Context)return;
     try{
       audio??=new Context();
       if(audio.state==='suspended')audio.resume().catch(()=>{});
-    }catch{button.hidden=true;}
+    }catch{audio=null;}
   }
-  button.onclick=()=>{button.setAttribute('aria-pressed',String(muted()));enable();};
   function strike(hz,duration,volume,delay=0){
-    if(!audio || muted() || audio.state!=='running')return;
+    if(!audio || audio.state!=='running')return;
     const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+delay;
     osc.type='sine';
     osc.frequency.setValueAtTime(hz,t);
@@ -60,12 +57,7 @@ function clicks(button){
     osc.connect(gain).connect(audio.destination);
     osc.start(t);osc.stop(t+duration);
   }
-  function switchPower(on){
-    enable();
-    strike(on?940:720,.038,.14);
-    strike(on?550:410,.06,.1,.026);
-  }
-  return {enable,switchPower,tick(last){
+  return {enable,tick(last){
     strike(1350,.042,.18);strike(2450,.019,.045);
     if(last){strike(784,.55,.08,.045);strike(1175,.75,.065,.155);}
   }};
@@ -92,120 +84,14 @@ function measureBases(strip){
   });
 }
 
-// Track a real turn around the spindle. A stationary tap or keyboard click
-// starts the same reel. Pointer capture keeps a thumb on the knob past its edge.
-function rotaryDial(button,reduced){
-  const rotor=button.querySelector('.rotor');
-  let drag,angle=0,start=0,turn=0,turned=false;
-  function rotate(degrees){
-    angle=degrees;
-    rotor.style.transform='rotate('+(reduced.matches?0:degrees)+'deg)';
-  }
-  function reset(){drag=null;rotate(0);}
-  button.onpointerdown=e=>{
-    if(!e.isPrimary || e.button!==0 || button.disabled)return;
-    turned=false;
-    const rect=rotor.getBoundingClientRect();
-    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
-    drag={id:e.pointerId,x,y,last:Math.atan2(e.clientY-y,e.clientX-x)};
-    button.setPointerCapture(e.pointerId);
-  };
-  button.onpointermove=e=>{
-    if(drag?.id!==e.pointerId || button.disabled)return;
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(Math.hypot(dx,dy)<8)return;
-    const next=Math.atan2(dy,dx),delta=next-drag.last;
-    drag.last=next;
-    rotate(angle+Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI);
-  };
-  // Mobile browsers suppress a click following a drag. Commit on release,
-  // preserving native click for taps, keyboards and assistive devices.
-  button.onpointerup=e=>{
-    if(drag?.id!==e.pointerId)return;
-    drag=null;
-    turned=Math.abs(angle)>5;
-    if(turned)button.click();
-    else reset();
-  };
-  // A mouse may also deliver a native click after the synthetic one. With
-  // reduced motion the reel has already finished and the button is enabled.
-  button.addEventListener('click',e=>{
-    if(turned && e.detail>0)e.stopImmediatePropagation();
-  },true);
-  button.onpointercancel=reset;
-  button.onlostpointercapture=()=>{drag=null;};
-  return {reset,wind(){
-    start=angle%360;
-    turn=(start<0?-720:720)-start;
-  },advance(fraction){rotate(start+turn*fraction);}};
-}
-
-function buildingLift(glass,reduced,place){
-  let drag,enabled=false;
-  function reset(){
-    drag=null;
-    glass.classList.remove('lifting','armed');
-    glass.style.removeProperty('--lift');
-  }
-  glass.onpointerdown=e=>{
-    if(!enabled || drag || !e.isPrimary || e.button!==0)return;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,height:glass.clientHeight};
-    glass.setPointerCapture(e.pointerId);
-  };
-  function distance(e){
-    const dy=drag.y-e.clientY;
-    return dy>Math.abs(e.clientX-drag.x)?dy:0;
-  }
-  glass.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return;
-    const dy=distance(e);
-    glass.classList.toggle('lifting',dy>4);
-    glass.classList.toggle('armed',dy>=drag.height*.2);
-    if(!reduced.matches)glass.style.setProperty('--lift',-Math.min(dy,drag.height*.45)+'px');
-  };
-  glass.onpointerup=e=>{
-    if(drag?.id!==e.pointerId)return;
-    const commit=distance(e)>=drag.height*.2;
-    drag=null;
-    if(commit)place();
-    else reset();
-  };
-  glass.onlostpointercapture=glass.onpointercancel=e=>{
-    if(drag?.id===e.pointerId)reset();
-  };
-  // A tap on the building never submits it. Support keyboard and AT activation.
-  glass.onkeydown=e=>{
-    if(enabled && (e.key==='Enter' || e.key===' ')){
-      e.preventDefault();
-      if(!e.repeat)place();
-    }
-  };
-  glass.onclick=e=>{if(enabled && e.detail===0)place();};
-  return (active,pending)=>{
-    if(active!==enabled){
-      enabled=active;
-      if(active){
-        glass.tabIndex=0;
-        glass.setAttribute('role','button');
-        glass.setAttribute('aria-label','Add building to village');
-      }else{
-        for(const attr of ['tabindex','role','aria-label'])glass.removeAttribute(attr);
-      }
-    }
-    if(!pending && !glass.closest('.launch') && (!active || !drag))reset();
-  };
-}
-
-export function createReel(canvas,button,place){
-  const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks(canvas.ownerDocument.getElementById('sound'));
+export function createReel(canvas){
+  const ctx=canvas.getContext('2d'),size=canvas.width,sound=clicks();
   const strip=new Image();
   strip.src='join/venues.webp?v=4';
   let bases;
   const ready=strip.decode().then(()=>{bases=measureBases(strip);});
   const ground=size*.9375;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const dial=rotaryDial(button,reduced);
-  const allowLift=buildingLift(canvas.parentElement,reduced,place);
   let frame,timer,current,labelled,preparing;
   const tiles=new Map();
   ctx.imageSmoothingQuality='high';
@@ -255,7 +141,6 @@ export function createReel(canvas,button,place){
     draw(pick);
   }
   function stop(){
-    dial.reset();
     preparing=null;
     clearTimeout(timer);
     cancelAnimationFrame(frame);
@@ -264,7 +149,6 @@ export function createReel(canvas,button,place){
   }
   function spin(done){
     sound.enable();
-    dial.wind();
     // Decide the result first so the penultimate frame cannot skew its odds.
     const pick=random(current);
     const reel=[current??random()];
@@ -306,12 +190,11 @@ export function createReel(canvas,button,place){
       const progress=Math.max(0,Math.min(1,1-(start+duration-t)/Math.min(145,duration)));
       const travel=duration<100?progress:progress*progress*(3-2*progress);
       ctx.clearRect(0,0,size,size);
-      dial.advance((step+travel)/delays.length);
       caption(reel[step+(travel>=.5?1:0)]);
       draw(reel[step],size*.645,travel*size);
       draw(reel[step+1],size*.645,(travel-1)*size);
       frame=requestAnimationFrame(animate);
     }
   }
-  return {show,spin,stop,ready,caption,allowLift,switchPower:sound.switchPower};
+  return {show,spin,stop,ready,caption};
 }

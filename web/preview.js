@@ -32,21 +32,11 @@ function setupStudio(){
   fitPhone.observe(phone.parentElement);
   const screen=id=>display.contentDocument.getElementById(id);
   let wall,records=[],totals,lastStatus;
-  const power=el('power');
-  let powerTimer;
-  const station=setupStation({onPhase(phase){
-    clearTimeout(powerTimer);
-    const on=phase==='standby'||phase==='snow';
-    power.disabled=phase==='locked'||phase==='snow';
-    power.setAttribute('aria-pressed',String(on));
-    power.textContent=phase==='snow'?'눈 내리는 중':'직원 전원 '+(on?'ON':'OFF');
-    if(phase==='standby')powerTimer=setTimeout(()=>station.power(false),60000);
-  },submit(){
+  const station=setupStation({submit(){
     const lightTree=totals.gifts<limits.gifts;
     record('gifts','add',1,{localSnow:true});
     return lightTree;
   }});
-  power.onclick=()=>station.power(power.getAttribute('aria-pressed')==='false');
   const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){
@@ -167,7 +157,7 @@ function setupStudio(){
   document.querySelector('main').hidden=false;
   display.src='village/town/?wall=1&preview=1&v=16';
   // Browser history can restore a previous menu navigation inside the phone.
-  const entryURL=new URL('enter/?preview=1&v=12',document.baseURI).href;
+  const entryURL=new URL('enter/?preview=1&v=13',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{
     setupPhone(session,phone.contentDocument);
   });
