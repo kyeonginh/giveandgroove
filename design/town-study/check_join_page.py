@@ -43,7 +43,9 @@ with sync_playwright() as runner:
         page.wait_for_selector('#content[data-phase="ready"] #send:enabled', timeout=12000)
         assert page.locator("#spin-label").inner_text() == "Spin Again"
         assert page.locator("#venue").evaluate(has_art)
-        assert page.locator("#result").text_content()
+        assert page.locator("#result [lang=ko]").text_content()
+        assert page.locator("#result [lang=en]").text_content().isascii()
+        assert page.locator("#send-label").inner_text() == "Send"
         page.wait_for_function("""() => performance.getEntriesByType('resource')
             .some(entry => entry.name.includes('/join/tiles/') && entry.responseEnd)""")
         print("Spin and placement controls ready. No event written.")

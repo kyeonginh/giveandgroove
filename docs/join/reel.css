@@ -1,3 +1,4 @@
+@font-face{font-family:Galmuri;src:url(fonts/galmuri.woff2) format('woff2');font-weight:700;font-display:swap}
 @font-face{font-family:Pixelify;src:url(fonts/pixelify.woff2) format('woff2');font-weight:400 700;font-display:swap}
 /* VillageSans is our local subset of Pretendard Variable. */
 @font-face{font-family:VillageSans;src:url(fonts/village-sans.woff2) format('woff2');font-weight:100 900;font-display:swap}
@@ -78,8 +79,11 @@ body.reel[data-page] {
   position:absolute;left:49.5%;top:79.8%;transform:translate(-50%,-50%);margin:0;
   color:inherit;text-shadow:0 1px 2px #32170c;text-align:center;white-space:nowrap;
 }
-#result {font:600 5.1cqw/1.15 var(--display);letter-spacing:-.02em}
-#result.long {font-size:3.95cqw}
+#result span {display:block}
+#result [lang=ko] {font:700 4.7cqw/1.26 Galmuri,var(--body);letter-spacing:-.04em}
+#result span+span {font:550 3.95cqw/1.1 var(--display);letter-spacing:.015em;color:#ffe0a5}
+#result.long [lang=ko] {font-size:4cqw}
+#result.long span+span {font-size:3.35cqw;letter-spacing:-.01em}
 
 /* Keep routine guidance available to screen readers without a second caption. */
 #content:not([data-phase=done]):not([data-closed]) .message {

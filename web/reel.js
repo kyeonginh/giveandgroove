@@ -3,16 +3,16 @@ import {venues} from '../docs/village/town/admissions.js';
 
 // Each model has three colors. The garden pairs feature different sculptures.
 const titles={
-  bungeoppang:'Bungeoppang', eomuk:'Fish Cake Stall',
-  tteokbokki:'Tteokbokki', hotteok:'Hotteok',
-  bakery:'Bakery', bookstore:'Bookshop',
-  'record-shop':'Record Shop', florist:'Flower Shop',
-  'courtyard-house':'Courtyard House', 'attic-house':'Attic House',
-  'row-house':'Row House', 'terrace-house':'Townhouse',
-  'pine-garden-1':'Christmas Tree', 'pine-garden-2':'Gift Garden',
-  'berry-garden-1':'Poinsettia Garden', 'berry-garden-2':'Wreath Garden',
-  'birch-garden-1':'Candy Cane Garden', 'birch-garden-2':'Bell Garden',
-  'stone-garden':'Snowman Garden'
+  bungeoppang:['붕어빵','Bungeoppang'], eomuk:['어묵 노점','Fish Cake Stall'],
+  tteokbokki:['떡볶이','Tteokbokki'], hotteok:['호떡','Hotteok'],
+  bakery:['빵집','Bakery'], bookstore:['서점','Bookshop'],
+  'record-shop':['음반 가게','Record Shop'], florist:['꽃집','Flower Shop'],
+  'courtyard-house':['마당집','Courtyard House'], 'attic-house':['다락집','Attic House'],
+  'row-house':['연립주택','Row House'], 'terrace-house':['타운하우스','Townhouse'],
+  'pine-garden-1':['크리스마스 트리','Christmas Tree'], 'pine-garden-2':['선물 정원','Gift Garden'],
+  'berry-garden-1':['포인세티아 정원','Poinsettia Garden'], 'berry-garden-2':['리스 정원','Wreath Garden'],
+  'birch-garden-1':['사탕 지팡이 정원','Candy Cane Garden'], 'birch-garden-2':['종 정원','Bell Garden'],
+  'stone-garden':['눈사람 정원','Snowman Garden']
 };
 function title(pick){
   const {venue}=venues[pick];
@@ -20,9 +20,15 @@ function title(pick){
 }
 
 function labelVenue(node,pick){
-  const name=title(pick);
-  node.classList.toggle('long',name.length>=14);
-  node.textContent=name;
+  const [ko,en]=title(pick);
+  const korean=document.createElement('span');
+  korean.lang='ko';
+  korean.textContent=ko;
+  const english=document.createElement('span');
+  english.lang='en';
+  english.textContent=en;
+  node.classList.toggle('long',en.length>=16);
+  node.replaceChildren(korean,' ',english);
 }
 function random(...exclude){
   const choices=drawPool.filter(id=>!exclude.some(prev=>prev!=null && title(id)===title(prev)));

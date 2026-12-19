@@ -11,7 +11,7 @@
 <link rel="preload" as="image" href="/join/snow-globe.webp">
 <link rel="preload" as="image" href="/join/venues.webp?v=4">
 <link rel="stylesheet" href="event.css?v=5">
-<link rel="stylesheet" href="join/reel.css?v=18">
+<link rel="stylesheet" href="join/reel.css?v=19">
 </head>
 <body data-page="join" class="reel">
 <main>
@@ -87,7 +87,7 @@ if(new URLSearchParams(location.search).has('preview')){
   });
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
   // WebKit resolves inline import() relative to /enter/ even with a base element.
-  import('/config.js').then(()=>import('/app.js?v=30')).catch(()=>{
+  import('/config.js').then(()=>import('/app.js?v=31')).catch(()=>{
     stalled('Could not load the snow globe. Please try again.');
   });
 }
