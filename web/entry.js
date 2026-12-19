@@ -58,7 +58,9 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     spin.disabled=!loaded || locked || rolling;
     send.disabled=locked || phase!=='ready';
     el('spin-label').textContent=rolling?'뽑는 중':choice!=null?'다시 뽑기':'뽑기';
+    el('spin-en').textContent=rolling?'Spinning':choice!=null?'Spin Again':'Spin';
     el('send-label').textContent=pending?'보내는 중':'보내기';
+    el('send-en').textContent=pending?'Sending':'Send';
     if(complete){
       if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
       reel.caption(entry.pick);

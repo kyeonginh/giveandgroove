@@ -6,7 +6,7 @@ body.reel[data-page] {
   --display:Pixelify,VillageSans,sans-serif;
   --body:VillageSans,system-ui,sans-serif;
   --gold:#ffd68a;
-  --action-space:min(32vw,17.15svh,141px);
+  --action-space:min(35vw,18.75svh,154px);
   --action-gap:clamp(4px,1.2vw,6px);
   --art:min(112vw,60svh,494px);
   font:500 16px/1.48 var(--body);
@@ -64,7 +64,6 @@ body.reel[data-page] {
   clip-path:polygon(0 0,47% 9%,47% 100%,0 91%,0 0,62% 9%,100% 0,100% 91%,62% 100%,62% 9%);
   background:#fff2ab;
 }
-.glass {opacity:.35}
 .glass {
   position:absolute;inset:5.8% 16.8% 35.3% 15.5%;overflow:hidden;
   clip-path:ellipse(50% 58% at 50% 58%);pointer-events:none;
@@ -114,11 +113,13 @@ body.reel[data-page] {
 .reel-actions:after {left:auto;right:4.7%}
 .reel-actions button {
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:3cqw;width:39%;height:100%;padding:0;background:none;border:0;
-  font:710 max(13px,5.55cqw)/1.18 var(--body);letter-spacing:-.03em;color:inherit;
+  gap:2.45cqw;width:39%;height:100%;padding:0;background:none;border:0;
+  font:710 max(13px,5.3cqw)/1.14 var(--body);letter-spacing:-.03em;color:inherit;
   text-shadow:0 2px 2px #311408;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
   transition:opacity .23s,filter .23s;
 }
+.key-label {display:grid;gap:.45cqw;white-space:nowrap}
+.key-label [lang=en] {font:590 max(11px,4.55cqw)/1.1 var(--body);letter-spacing:0;color:#ffe3ad}
 .reel-actions button:disabled {opacity:.55;filter:saturate(.4)}
 .reel-actions button:focus-visible {outline:2px solid #fff0bc;outline-offset:3px}
 .keycap {
