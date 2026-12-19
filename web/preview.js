@@ -125,9 +125,9 @@ function setupStudio(){
     el('play').classList.toggle('primary',ready);
     el('play').textContent=playing?'일시정지':watching?'다시 재생':'엔딩 재생';
     el('stop').hidden=!watching;
-    const seconds=watching?Math.floor(screen('prepared-video').currentTime):0;
+    const time=watching?screen('ending-time').textContent:'0:00';
     el('time').textContent=preparing || (ready && !watching)
-      ?progress+'%':'0:'+String(seconds).padStart(2,'0')+' / 0:25';
+      ?progress+'%':time+' / 0:25';
     if(status!==lastStatus){
       el('notice').textContent=status;
       lastStatus=status;
@@ -146,14 +146,15 @@ function setupStudio(){
     const observer=new MutationObserver(updateFilm);
     observer.observe(screen('prepare-status'),{childList:true,attributeFilter:['data-progress']});
     observer.observe(screen('stage'),{attributeFilter:['class']});
-    for(const name of ['play','pause','ended','timeupdate'])screen('prepared-video').addEventListener(name,updateFilm);
+    observer.observe(screen('ending-time'),{childList:true});
+    observer.observe(screen('play-ending'),{attributeFilter:['disabled']});
     station.attach(screen('stage'),wall);
     el('prepare').disabled=false;
     render(true);
   };
   reset();
   document.querySelector('main').hidden=false;
-  display.src='village/town/?wall=1&preview=1&v=18';
+  display.src='village/town/?wall=1&preview=1&v=19';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=16',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{

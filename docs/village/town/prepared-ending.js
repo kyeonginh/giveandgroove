@@ -17,7 +17,7 @@ async function storedFilm(write){
   }finally{db.close();}
 }
 
-function drawCredits(ctx,credits){
+export function drawCredits(ctx,credits){
   if(credits.hidden)return;
   const bounds=credits.getBoundingClientRect();
   const scale=ctx.canvas.width/bounds.width;

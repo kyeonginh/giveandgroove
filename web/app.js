@@ -376,7 +376,7 @@ function setupAdmin(user,role){
   }
   el('close-event').onclick=()=>{
     const next=!control.closed;
-    if(confirm(next?'집계를 마감할까요? QR 입장, 결제, 기부와 수치 수정이 모두 중단돼요.':'집계를 다시 열까요? 준비한 영상은 해제돼요.'))
+    if(confirm(next?'집계를 마감할까요? QR 입장, 결제, 기부와 수치 수정이 모두 중단돼요.':'집계를 다시 열까요? 준비한 엔딩은 해제돼요.'))
       operation(()=>set(path('control'),{...control,closed:next}));
   };
   el('reset-event').onclick=()=>{
@@ -480,7 +480,7 @@ function setupScreen(){
     let interval=2000;
     try{
       const info=wall.report();
-      if(info.preparing)interval=1000;
+      if(info.preparing || info.playing)interval=1000;
       if(performance.now()>=nextPreview){
         try{
           info.preview=wall.preview();
@@ -526,7 +526,7 @@ function setupScreen(){
     receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1&v=67';
+  frame.src='village/town/?wall=1&v=68';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||

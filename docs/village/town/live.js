@@ -1,6 +1,8 @@
+import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=1';
+import {realtimeEnding} from './realtime-ending.js?v=1';
 import {snowEnd, strandLight, starLight} from './snow-timing.js';
 import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
-import {preparedEnding} from './prepared-ending.js?v=8';
+import {preparedEnding} from './prepared-ending.js?v=9';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=5';
@@ -31,6 +33,7 @@ const history = projection ? {latest:{guests:0,sales:0,gifts:0},record(){}} : vi
 const encoder=projection && query.has('encoder');
 const tablet=projection && query.has('station');
 const preview=projection && query.has('preview');
+const realtime=projection && !tablet && !encoder;
 const highRes=projection && !tablet && !preview;
 const filmWidth=highRes ? (query.has('uhd') ? 3840 : 1920) : 1280;
 let detail=false;
@@ -42,6 +45,7 @@ function resizeProjection(){
   const native=16*Math.round(pixels/16);
   const width=encoder?filmWidth:preview?Math.max(800,Math.min(W,native)):Math.max(W,Math.min(3840,native));
   if(width===canvas.width)return;
+  heldTitle=false;
   for(const context of [ctx,weather]){
     context.canvas.width=width;
     context.canvas.height=width*9/16;
@@ -120,7 +124,7 @@ function filmTime(t) {
   return Math.min(filmDuration,elapsed+(playing?Math.max(0,t-started):0));
 }
 function playerControls(ms) {
-  byId('play-ending').disabled=playing;
+  if(byId('play-ending').disabled!==playing)byId('play-ending').disabled=playing;
   byId('pause-ending').disabled=!playing;
   byId('stop-ending').disabled=!film;
   const label='0:'+String(Math.floor(ms/1000)).padStart(2,'0');
@@ -135,7 +139,7 @@ function stopEnding() {
     const now=performance.now();
     walkOffset=filmWalkStart+filmTime(now)-now;
   }
-  playing=false;film=false;elapsed=0;scrubbing=false;resumeAfterScrub=false;
+  playing=false;film=false;heldTitle=false;elapsed=0;scrubbing=false;resumeAfterScrub=false;
   playerControls(0);dirty=true;schedule();
 }
 
@@ -421,9 +425,75 @@ function drawShop(brush,b,scene,sales,drop,gain=1){
   if(gain!==1)brush.filter='none';
   buildingLights(brush,scene['shop-light'],b,params,sales,drop);
 }
+function plazaGlow(ctx,spill){
+  if(spill){
+    ctx.save();ctx.globalAlpha=spill;ctx.globalCompositeOperation='screen';
+    radial(ctx,...town.tree,144,74,[[0,'#ffc676aa'],[.54,'#f7ae535c'],[1,'#df984400']]);
+    ctx.restore();
+  }
+}
+function groundPass(ctx,scene,depth,sales,settled,spill,shot){
+  ctx.save();
+  ctx.drawImage(scene.ground,0,0,W,H);
+  drawBedFaces(ctx,bed.floor,route,depth);
+  plazaGlow(ctx,spill);
+  pathLights.ground(ctx, sales);
+  drawReflections(ctx, sales, settled, depth);
+  ctx.save();
+  ctx.clip(visibleStreet, "evenodd");
+  pathLights.lanterns(ctx, sales);
+  ctx.strokeStyle='#29241f';ctx.lineWidth=1.4;
+  ctx.beginPath();
+  for(const lamp of town.lamps){ctx.moveTo(...lamp.base);ctx.lineTo(...lamp.bulb);}
+  ctx.stroke();
+  drawStreetLights(ctx, sales);
+  if(shot)drawEndingPaths(ctx,route,shot);
+  ctx.restore();
+  ctx.restore();
+}
+
+function prepareLayers(checkpoint){
+  const depth=clamp(state.gifts/snowLimit),scene=settledFrames(depth);
+  const {guests,sales}=state;
+  return buildLayers({
+    town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint,
+    ground:(brush,level)=>groundPass(brush,scene,depth,level,guests,0),
+    prop(brush,b,level,mask){
+      if(b.kind==='stone')return drawBedFaces(brush,b.stone.faces,route,depth);
+      if(b.kind==='plaza')return drawPlazaPiece(brush,b.piece,route,depth,level>0);
+      brush.save();
+      if(!mask)shopShadow(brush,b,1);
+      drawShop(brush,b,scene,level,0);
+      brush.restore();
+    }
+  });
+}
+function shopShadow(ctx,b,progress){
+  const [x,y]=b.p;
+  ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
+  ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15*b.scale,6*b.scale,0,0,Math.PI*2);ctx.fill();
+}
+
+function drawEaveWave(ctx,b,finale,ms,shot){
+  const [x,y]=b.p;
+  if(finale?.lights && b.eave && ms>=15600 && ms<19700 && !shot.reduced){
+    const distance=Math.hypot(x-town.tree[0],2*(y-town.tree[1]));
+    const phase=(ms-15600-distance*3.1)/1430;
+    if(phase>0 && phase<1){
+      ctx.save();ctx.globalAlpha=finale.lights*Math.sin(phase*Math.PI)**2;
+      const points=b.eave.pts;
+      const [gx,gy]=points[Math.floor(points.length/2)]??b.p;
+      radial(ctx,gx,gy,20,13,[[0,'#fffde5'],[.23,'#ffdc95cc'],[1,'#ffae4100']]);
+      ctx.restore();
+    }
+  }
+}
 function paint(t,ms=filmTime(t),capture=false) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
   if(!capture){playerControls(ms);stage.classList.toggle('in-ending',film);}
+  const layers=film && !capture && realtime && prepared.layers;
+  if(layers && heldTitle && ms>=titleAt)return;
+  if(layers)heldTitle=ms>=titleAt;
   const shot=endingShot(ms,town,motion.matches);
   const depth=clamp(state.gifts/snowLimit);
   // Finale lighting does not change the recorded purchase or donation totals.
@@ -436,40 +506,23 @@ function paint(t,ms=filmTime(t),capture=false) {
   const settledScene = settledFrames(depth);
   ctx.save();
   frameCamera(ctx,shot,W,H);
-  ctx.save();
-  ctx.drawImage(settledScene.ground,0,0,W,H);
   const guestCount = state.guests;
   // One wave per finale. Excess purchases brighten the eaves and extra
   // donations add gold flakes, with a fixed rendering cost and duration.
   const finale=film?finaleExtras(actual??state):null;
   let settled = guestCount;
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+(projection?settleDuration:500)) settled--;
-  drawBedFaces(ctx,bed.floor,route,depth);
   const giftGlow=film?0:giftLightAt(t);
   const spill=film?shot.plazaLight*(1-shot.flight):.4*giftGlow;
-  if(spill){
-    ctx.save();ctx.globalAlpha=spill;ctx.globalCompositeOperation='screen';
-    radial(ctx,...town.tree,144,74,[[0,'#ffc676aa'],[.54,'#f7ae535c'],[1,'#df984400']]);
-    ctx.restore();
-  }
-  pathLights.ground(ctx, sales);
-  drawReflections(ctx, sales, settled, depth);
+  if(layers){
+    layers.draw(ctx,shot,route,visibleStreet);
+    plazaGlow(ctx,spill);
+  }else groundPass(ctx,settledScene,depth,sales,settled,spill,shot);
   const earned=donationBulbs(state.gifts);
   const count=film?Math.max(earned,Math.ceil(shot.strand*bulbs.length)):earned;
   const ignition=film?shot.strand:0;
   const treePower = film ? .80 : Math.min(1,.80+.2*giftGlow);
   showCredits(shot.credits);
-  ctx.save();
-  ctx.clip(visibleStreet, "evenodd");
-  pathLights.lanterns(ctx, sales);
-  ctx.strokeStyle='#29241f';ctx.lineWidth=1.4;
-  ctx.beginPath();
-  for(const lamp of town.lamps){ctx.moveTo(...lamp.base);ctx.lineTo(...lamp.bulb);}
-  ctx.stroke();
-  drawStreetLights(ctx, sales);
-  drawEndingPaths(ctx,route,shot);
-  ctx.restore();
-  ctx.restore();
   const actors=residents.map(r=>({kind:'resident',resident:r,p:r.p,depth:-r.p[1]}));
   const drawOrder=actors.length?sorted.concat(actors).sort((a,b)=>b.depth-a.depth):sorted;
   const highlights=[];
@@ -478,7 +531,15 @@ function paint(t,ms=filmTime(t),capture=false) {
       const resident=b.resident;
       const [dx,dy]=[resident.p[0]-town.tree[0],resident.p[1]-town.tree[1]];
       const warmth=.80*spill*clamp((154-Math.hypot(dx,2*dy))/58);
-      drawResident(ctx,images.residents,resident,crowdLight[dx<0?1:0],warmth);
+      if(layers)ctx.save();
+      if(!layers || clipResident(ctx,layers.depths,...resident.p,W)){
+        drawResident(ctx,images.residents,resident,crowdLight[dx<0?1:0],warmth);
+      }
+      if(layers)ctx.restore();
+      continue;
+    }
+    if(layers && b.kind!=='tree'){
+      if(b.index<guestCount)drawEaveWave(ctx,b,finale,ms,shot);
       continue;
     }
     if(b.kind==='stone'){
@@ -522,20 +583,10 @@ function paint(t,ms=filmTime(t),capture=false) {
     const [x,y]=b.p;
     ctx.save();
     const drop=joined && !motion.matches && age<settleDuration?arrivalHeight(age,y):town.drop*(1-ease(progress));
-    ctx.fillStyle='rgba(3,10,22,'+(.10+.21*progress)+')';
-    ctx.beginPath();ctx.ellipse(x-1.5,y+1.3,15*b.scale,6*b.scale,0,0,Math.PI*2);ctx.fill();
+    shopShadow(ctx,b,progress);
     const gain=joined && age<arrivalDuration?1+(motion.matches?.4:1.1)*(1-impactProgress(age,motion.matches))**2:1;
     drawShop(ctx,b,settledScene,sales,drop,gain);
-    if(finale?.lights && b.eave && ms>=15600 && ms<19700 && !shot.reduced){
-      const distance=Math.hypot(x-town.tree[0],2*(y-town.tree[1]));
-      const phase=(ms-15600-distance*3.1)/1430;
-      if(phase>0 && phase<1){
-        ctx.globalAlpha=finale.lights*Math.sin(phase*Math.PI)**2;
-        const points=b.eave.pts;
-        const [gx,gy]=points[Math.floor(points.length/2)]??b.p;
-        radial(ctx,gx,gy,20,13,[[0,'#fffde5'],[.23,'#ffdc95cc'],[1,'#ffae4100']]);
-      }
-    }
+    drawEaveWave(ctx,b,finale,ms,shot);
     if(b.index===selected){
       ctx.strokeStyle='#f3d48a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-9,26,20,0,0,Math.PI*2);ctx.stroke();
     }
@@ -544,7 +595,8 @@ function paint(t,ms=filmTime(t),capture=false) {
   if (!film && state.gifts && t>=giftStarAt && t<burstStart+stormDuration) {
     drawGiftStar(ctx,town,images['brass-topper'],t-giftStarAt,starLightAt(t),motion.matches);
   }
-  shadeVillage(ctx,shot,shadeMask,outerMask);
+  if(layers)duskPass(ctx,shot,shadeMask,outerMask);
+  else shadeVillage(ctx,shot,shadeMask,outerMask);
   drawPathGlow(ctx,route,shot);
   for(const [p,age] of highlights)drawArrival(ctx,p,age,motion.matches);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
@@ -553,7 +605,8 @@ function paint(t,ms=filmTime(t),capture=false) {
   ctx.restore();
   if(shot.snow){
     const seconds=shot.reduced?0:shot.seconds;
-    drawSnowLayers(ctx,seconds,shot.snow);
+    if(layers)sparseSnow(ctx,seconds,shot.snow,W,H);
+    else drawSnowLayers(ctx,seconds,shot.snow);
     if(finale.gold)drawGoldenSnow(ctx,seconds,shot.snow*finale.gold);
   }
   if(shot.curtain){
@@ -731,7 +784,18 @@ function compositeTown(target){
 }
 const logos=Array.from(document.querySelectorAll('.credit-logos img'));
 let heldTitle=false;
-const prepared=preparedEnding({
+const prepared=realtime?realtimeEnding({
+  prepare:prepareLayers,
+  key:()=>preview?null:wallKey,
+  clock:()=>({playing,watching:film,seconds:Math.floor(filmTime(performance.now())/1000)}),
+  play(){
+    cancelFlights();arrivals=[];highlightUntil=-Infinity;
+    byId('play-ending').click();
+  },
+  pause:()=>byId('pause-ending').click(),
+  stop:stopEnding,
+  duration:filmDuration/1000
+}):preparedEnding({
   stage,duration:filmDuration,filmWidth,
   snapshot:projection && !encoder?()=>wallScene:null,
   key:()=>wallKey?JSON.stringify([version,location.search,motion.matches,wallKey]):JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
@@ -776,7 +840,7 @@ byId('collapse').onclick=()=>expanded(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && stage.classList.contains('expanded'))expanded(false);});
 motion.addEventListener('change',()=>{
   cancelFlights();arrivals=[];highlightUntil=-Infinity;
-  prepared.invalidate('모션 설정이 바뀌었어요. 영상을 다시 준비해 주세요.');dirty=true;schedule();
+  prepared.invalidate('모션 설정이 바뀌었어요. 엔딩을 다시 준비해 주세요.');dirty=true;schedule();
 });
 byId('reset').onclick=()=>{
   byId("gifts").max = 150;
@@ -974,12 +1038,12 @@ async function start(){
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){
-    const {assignPlots,wallPlayer}=await import('./wall.js?v=5');
+    const {assignPlots,wallPlayer}=await import('./wall.js?v=6');
     let layoutKey;
     const player=wallPlayer((totals,picks,first,event,round,joins=[],closed=false)=>{
       const key=JSON.stringify([round,totals,picks]);
       if(key===wallKey)return;
-      prepared.invalidate('현재 집계로 영상을 준비할 수 있어요.');
+      prepared.invalidate('현재 집계로 엔딩을 준비할 수 있어요.');
       const resetLayout=first || (event?.field==='guests' && event.action==='set') ||
         wallScene?.picks.some((pick,i)=>pick!==picks[i]);
       const giftsChanged=first || totals.gifts!==wallScene?.totals.gifts;
@@ -1023,8 +1087,8 @@ async function start(){
         walks.setSales(state.sales,performance.now()+walkOffset);
       }
       refreshControls();dirty=true;schedule();
-      if(first && !encoder && closed)prepared.restore();
-    });
+      if(first && realtime && closed)prepared.restore();
+    },realtime?prepared:null);
     player.treeLights={
       tree:town.tree,star:town.star,topper:images['brass-topper'],
       lamps:town.lamps,
