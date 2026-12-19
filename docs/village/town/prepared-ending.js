@@ -22,17 +22,16 @@ function drawCredits(ctx,credits){
   const bounds=credits.getBoundingClientRect();
   const scale=ctx.canvas.width/bounds.width;
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const el of credits.querySelectorAll('.greeting,#totals > div:not([hidden]),p,.credit-logos img:not([hidden])')){
+  for(const el of credits.querySelectorAll('.greeting,#totals strong,#totals span,.credit-logos img:not([hidden])')){
     const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
-    const roll=el.closest('.roll');
-    ctx.globalAlpha=Number(style.opacity)*(roll?Number(getComputedStyle(roll).opacity):1);
+    ctx.globalAlpha=Number(credits.style.opacity);
     if(el instanceof HTMLImageElement){
       ctx.drawImage(el,(rect.x-bounds.x)*scale,(rect.y-bounds.y)*scale,rect.width*scale,rect.height*scale);
       continue;
     }
     ctx.font=style.fontStyle+' '+style.fontWeight+' '+parseFloat(style.fontSize)*scale+'px '+style.fontFamily;
     ctx.fillStyle=style.color;
-    ctx.fillText(el.textContent,(rect.x+rect.width/2-bounds.x)*scale,(rect.y+rect.height/2-bounds.y)*scale);
+    ctx.fillText(el.textContent,(rect.x+rect.width/2-bounds.x)*scale,(rect.y+rect.height/2-bounds.y)*scale,rect.width*scale);
   }
   ctx.restore();
 }
@@ -78,7 +77,7 @@ export function preparedEnding({stage,key,duration,filmWidth,assets,begin,render
     const frame=document.createElement('iframe');
     frame.inert=true;
     frame.style.cssText='position:fixed;left:-1400px;top:0;width:1280px;height:720px;border:0;visibility:hidden';
-    frame.src='?wall=1&encoder=1'+quality;
+    frame.src='?wall=1&encoder=1&v=67'+quality;
     const loaded=new Promise((resolve,reject)=>{
       frame.onload=()=>resolve(frame.contentWindow.villageWall);
       frame.onerror=()=>reject(new Error('Renderer failed to load'));

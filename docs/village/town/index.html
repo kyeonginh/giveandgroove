@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101924"><title>Give &amp; Groove - interaction wall</title>
-<link rel="stylesheet" href="live.css?v=17"><script type="module" src="live.js?v=66&amp;ui=13"></script>
+<link rel="stylesheet" href="live.css?v=18"><script type="module" src="live.js?v=67&amp;ui=13"></script>
 </head>
 <body><main>
 <header><h1 lang="en">Give &amp; Groove - interaction wall</h1><button type="button" id="expand">전경 확대</button></header>
@@ -14,9 +14,12 @@
 <canvas id="weather" width="1600" height="900" aria-hidden="true"></canvas>
 <div id="credits" lang="en" hidden>
   <strong class="greeting">Thank you, everyone</strong>
-  <div class="roll">
-    <div id="totals"><div id="total-guests"></div><div id="total-sales"></div><div id="total-gifts"></div></div>
-    <p>Thank you for sharing this night with us.</p>
+  <div class="summary">
+    <div id="totals">
+      <div><strong id="total-guests"></strong><span>Guests</span></div>
+      <div><strong id="total-sales"></strong><span>Purchases</span></div>
+      <div><strong id="total-gifts"></strong><span>Donations</span></div>
+    </div>
     <div class="credit-logos">
       <img src="credits/give-and-groove.webp" width="1200" height="461" alt="Give &amp; Groove">
       <img src="credits/kiss-and-ride.webp" width="1200" height="385" alt="Kiss &amp; Ride">
@@ -40,8 +43,8 @@
 <button id="pause-ending" type="button" aria-label="엔딩 일시정지" title="일시정지" disabled>Ⅱ</button>
 <button id="stop-ending" type="button" aria-label="엔딩 정지 및 처음으로" title="정지 후 처음으로" disabled>■</button>
 </div>
-<input id="ending-seek" aria-label="엔딩 재생 위치" type="range" min="0" max="48" step="0.1" value="0" disabled>
-<span class="play-time"><span id="ending-time">0:00</span> / 0:48</span>
+<input id="ending-seek" aria-label="엔딩 재생 위치" type="range" min="0" max="25" step="0.1" value="0" disabled>
+<span class="play-time"><span id="ending-time">0:00</span> / 0:25</span>
 <div class="film-preparation">
 <button type="button" id="prepare-ending" disabled>영상 미리 준비</button>
 <button type="button" id="play-prepared" disabled>준비 영상 재생</button>

@@ -53,7 +53,7 @@ export function wallPlayer(sync){
   function report(){
     const info=byId('prepare-status');
     let status=info.textContent || '마을 전경';
-    if(watching())status=(video.ended?'재생 완료':video.paused?'일시정지':'재생 중')+' '+Math.floor(video.currentTime)+' / 48초';
+    if(watching())status=(video.ended?'재생 완료':video.paused?'일시정지':'재생 중')+' '+Math.floor(video.currentTime)+' / '+Math.round(video.duration)+'초';
     return {ready:!play.disabled,watching:watching(),preparing:preparing(),
       progress:Number(info.dataset.progress??0),
       playing:watching() && !video.paused,status};

@@ -9,13 +9,15 @@ h1{margin:0;font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.06em}button{ba
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#101924db}
 #credits{position:absolute;inset:0;overflow:hidden;pointer-events:none;text-align:center;color:#fff3de;container-type:inline-size}
 #stage.expanded :is(#credits,#gift-focus){width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto}
-#credits .roll{position:absolute;inset-inline:0;top:var(--roll-top);transform:translateY(var(--roll-offset))}
-#credits .greeting{position:absolute;top:48%;left:0;width:100%;transform:translateY(-50%);opacity:var(--greeting-opacity);font:normal clamp(21px,4.9cqw,98px)/1.12 Georgia,serif;letter-spacing:-.025em}
-#totals{display:grid;gap:.72em;font-size:clamp(12px,2.1cqw,44px);line-height:1.4;font-variant-numeric:tabular-nums;color:#e5d9c7}
-#credits .roll p{margin:1.65em 0 .4em;font:normal clamp(15px,2.8cqw,56px)/1.22 Georgia,serif;color:#fff1d8}
-.credit-logos{display:flex;align-items:center;justify-content:center;gap:3.6cqw;margin:1.15cqw auto 0}
-.credit-logos img{width:clamp(96px,22cqw,380px);height:auto}
-.credit-logos img[alt="Kiss & Ride"]{width:clamp(80px,18cqw,310px)}
+#credits{display:flex;flex-direction:column;justify-content:center;gap:8%}
+#credits .greeting{font:normal 4.9cqw/1.12 Georgia,serif;letter-spacing:-.025em}
+#totals{display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+#totals>div{width:25cqw;display:grid;gap:.5cqw}
+#totals strong{font:600 4.3cqw/1.2 system-ui,sans-serif;color:#ffdb9e}
+#totals span{font-size:1.85cqw;line-height:1.4;color:#f2e4ce}
+.credit-logos{display:flex;align-items:center;justify-content:center;gap:3.6cqw;margin:4cqw auto 0}
+.credit-logos img{width:20cqw;height:auto}
+.credit-logos img[alt="Kiss & Ride"]{width:16cqw}
 [hidden],#loading[hidden],#credits[hidden]{display:none}
 .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,44px);padding:22px 0;border-bottom:1px solid #3c4751}
 label{font-weight:650}output{font-size:.84rem;color:#ffd792;font-variant-numeric:tabular-nums}

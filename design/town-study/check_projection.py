@@ -45,66 +45,57 @@ def check(url):
         seek.fill('10')
         expect(play).to_be_enabled()
         expect(page.locator('#ending-time')).to_have_text('0:10')
-        expect(page.locator('#street-camera')).to_be_visible(timeout=20000)
-        # Keep the light and camera route inside the actual street footprint.
+        expect(page.locator('#street-camera')).to_have_count(0)
+        # Keep the light paths inside the actual street footprint.
         geometry = page.evaluate("""async () => {
           const town = await (await fetch('layers/scene.json')).json();
           const {endingRoute} = await import('./ending-route.js');
           const route = endingRoute(town);
           const {drawEndingPaths}=await import('./ending-roads.js');
           const {endingShot}=await import('./ending.js');
-          for(const ms of [13500,15600,23600,24600,25599]){
-            const shot=endingShot(ms,town,false,route);
-            if(shot.burst || shot.flight)throw Error('Top star lit before the arrivals finished');
-          }
-          const flash=endingShot(26100,town,false,route);
-          if(!flash.burst || flash.flight)throw Error('Missing flash at the treetop');
-          const stages=[15600,17600,19600,21600,23600].map(t=>endingShot(t,town,false,route));
-          if(stages[0].strand!==0 || stages.at(-1).strand!==1 ||
-             stages.some((v,i)=>v.laneFade!==0 || (i && v.strand<=stages[i-1].strand)))
-            throw Error('Expected one opaque camera and a progressively energised strand');
-          for(const [ms,headroom] of [[11800,0],[15600,0],[23600,0],[24600,11.5],[25600,23],[28200,23]]){
-            const shot=endingShot(ms,town,false,route);
-            const opticalY=(town.tree[1]+.07*(town.tree[1]-town.star[1])+town.star[1]-4-headroom)/2;
-            if(Math.abs(shot.focusX-town.tree[0])>.01 || Math.abs(shot.focusY-opticalY)>.01)
-              throw Error('The orbit has lost the visual centre of the tree');
-          }
-          if(stages[0].shade<.75 || stages[0].strand || stages[0].plazaLight || flash.plazaLight<.9)throw Error('Dim the surroundings before the chase');
-          const sample=(ms,reduced=false)=>endingShot(ms,town,reduced,route);
-          if(!(sample(23600).zoom<sample(15600).zoom && sample(25800).zoom>sample(26800).zoom &&
-               sample(25800,true).zoom===sample(23600,true).zoom))
-            throw Error('The star release should recoil optically only in the motion-enabled view');
-          if(!(sample(23600).shade<sample(24600).shade && sample(24600).shade<sample(25600).shade &&
-               [27000,28200,29400,32000].every(t=>sample(t).shade===sample(25600).shade)))
-            throw Error('Street exposure must stay dim after the two-second anticipation');
+          const sample=(ms,reduced=false)=>endingShot(ms,town,reduced);
+          const sequence=[0,3000,7000,10000,12000,13999,14500,15500,18000,21500,25000];
+          const [start,dark,arrive,zoom,tree,ready,star,rise,snow,card,lastFrame]=sequence.map(t=>sample(t));
+          if(start.shade || dark.shade<.4 || dark.lines || !arrive.lines ||
+             !(start.zoom===arrive.zoom && zoom.zoom>start.zoom && tree.zoom>zoom.zoom))
+            throw Error('Opening fade, street sweep and tree zoom out of order');
+          if(tree.strand || ready.strand!==1 || ready.burst || !star.burst || star.flight ||
+             !rise.flight || rise.starY>=star.starY || rise.snow || !snow.snow || snow.credits)
+            throw Error('Check the tree, star and snowfall sequence');
+          if(card.credits!==1 || lastFrame.credits!==1 || lastFrame.snow || lastFrame.zoom!==start.zoom)
+            throw Error('End card must hold');
+          if(sequence.some(t=>sample(t,true).zoom!==start.zoom))
+            throw Error('Reduced motion must retain a fixed camera');
           const {bulbs,bulbBoost,donationBulbs}=await import('./tree-trimmings.js');
           for(const gifts of [0,1,50,150]){
             const count=donationBulbs(gifts);
             for(let i=0;i<bulbs.length;i++){
               if(bulbBoost(i,count,0)!==0 || bulbBoost(i,count,1)!==Number(i<count))
-                throw Error('The finale must boost only the existing donation bulbs');
+                throw Error('A strand boost must stay within the supplied count');
               if(i && bulbBoost(i,count,.5)>bulbBoost(i-1,count,.5))
                 throw Error('The upper strand must wait for the lower bulbs');
             }
           }
-          const launch=endingShot(30000,town,false,route);
-          if(!launch.flight || launch.credits)throw Error('Meteor should precede the credits');
           const canvas=document.createElement('canvas');
           canvas.width=town.width; canvas.height=town.height;
           const ctx=canvas.getContext('2d');
-          drawEndingPaths(ctx,route,{seconds:.4,lines:1,burst:0,flight:0});
+          drawEndingPaths(ctx,route,{seconds:3.11,lines:1,burst:0,flight:0});
           const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
           const origins=route.paths.map(path=>route.map(path.at(0)));
+          const ranges=route.paths.map((path,i)=>{
+            const [x,y]=route.map(path.at(path.total*path.progress(3110)));
+            return Math.hypot(x-origins[i][0],y-origins[i][1])+14;
+          });
           const visible=origins.map(()=>0);
           for(let i=3;i<pixels.length;i+=4){
             if(!pixels[i])continue;
             const pixel=(i-3)/4,x=pixel%canvas.width,y=Math.floor(pixel/canvas.width);
-            const source=origins.findIndex(p=>Math.hypot(x-p[0],y-p[1])<32);
+            const source=origins.findIndex((p,k)=>Math.hypot(x-p[0],y-p[1])<ranges[k]);
             if(source<0)throw Error('Early light outside the four starting points');
             visible[source]++;
           }
           if(visible.length!==4 || visible.some(n=>!n))throw Error('Missing starting point');
-          const arrivals=[13500,14000,14600,15200,15600].map(ms=>
+          const arrivals=[6300,6500,6700,6900,7000].map(ms=>
             route.paths.filter(p=>p.progress(ms)===1).length);
           if(String(arrivals)!=='0,1,2,3,4')throw Error('Lights should arrive separately');
           const streets = town.endingRoads.map(pair => pair.map(route.world));
@@ -140,9 +131,9 @@ def check(url):
         figures = page.evaluate("""performance.getEntriesByType('resource')
             .filter(e=>e.name.endsWith('/duffle.glb') || e.name.endsWith('/longpuffer.glb'))
             .map(e=>e.name.split('/').pop())""")
-        assert sorted(figures) == ['duffle.glb', 'longpuffer.glb'], figures
+        assert not figures, figures
         seek.press('End')
-        expect(page.locator('#ending-time')).to_have_text('0:48')
+        expect(page.locator('#ending-time')).to_have_text('0:25')
         seek.press('Home')
         expect(page.locator('#ending-time')).to_have_text('0:00')
         play.click()
@@ -157,10 +148,10 @@ def check(url):
         held=seek.input_value()
         hover_sweep()
         assert seek.input_value()==held
-        seek.fill('39.4')
+        seek.fill('19.4')
         expect(page.locator('#street-camera')).to_be_hidden()
         assert not page.locator('#star-style').count()
-        expect(page.locator('#ending-time')).to_have_text('0:39')
+        expect(page.locator('#ending-time')).to_have_text('0:19')
         page.locator('#stop-ending').click()
 
         def seek_frame(seconds):
@@ -183,28 +174,17 @@ def check(url):
               return lamps;
             }""")
 
-        seek_frame(8)
-        street = page.locator('#street-camera')
-        expect(street).to_be_visible()
-        for second in (11.9,13,15.7,19.5,22.5,24.7,28.5,32):
-            seek_frame(second)
-            expect(street).to_be_hidden()
-        seek_frame(13)
-        village = lit_pixels()
-        assert village > 500, 'The zoomed aerial town should fill the plaza shot'
-        for seconds in (2,13,15.8,19,23,28.5,32,35):
-            seek_frame(seconds)
-            assert page.locator('#weather').evaluate('''c => {
-                const pixels=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
-                for(let a=3;a<pixels.length;a+=4)if(pixels[a])return false;
-                return true;
-            }'''), 'The ending should have no falling snow'
-        seek_frame(37.4)
-        assert lit_pixels() < village*.05, 'Town must leave the frame before credits'
-        for label in ('400 guests joined us tonight.', '295 purchases lit up the streets.', '123 donations brought snow to the village.'):
-            expect(page.locator('#totals')).to_contain_text(label)
+        seek_frame(0)
+        original=lit_pixels()
+        seek_frame(3)
+        assert lit_pixels()<original*.65
+        seek_frame(14.5)
+        assert lit_pixels()>500
+        seek_frame(18)
+        assert lit_pixels()>original
+        seek_frame(23)
+        expect(page.locator('#totals strong')).to_have_text(['400','295','123'])
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
-        seek_frame(43)
         expect(page.locator("#ending-brand")).to_have_count(0)
         logos = page.locator(".credit-logos img:visible")
         expect(logos).to_have_count(2)
@@ -212,15 +192,38 @@ def check(url):
             logo.evaluate("img => img.decode()")
             assert logo.get_attribute("src") == "credits/" + name + ".webp"
             assert logo.bounding_box()["width"] > 200
-        positions = []
-        for seconds in (34.3, 40.7, 44.7, 48):
-            seek_frame(seconds)
-            positions.append(page.locator('.roll').bounding_box())
-        assert all(a['y'] > b['y'] for a,b in zip(positions, positions[1:]))
-        assert positions[0]['y'] > 850 and positions[-1]['y']+positions[-1]['height'] <= 1
+        settled=page.locator('.summary').bounding_box()
+        seek_frame(25)
+        assert page.locator('.summary').bounding_box()==settled
+        assert settled['y']>0 and settled['y']+settled['height']<1080
+        expect(page.locator('#credits')).to_have_css('opacity','1')
+        assert not page.evaluate("""performance.getEntriesByType('resource').some(r=>
+            r.name.includes('/lane/street.js') || r.name.endsWith('.glb'))""")
+        # Drive the same wall snapshot as the Preview and production encoder.
+        page.goto(url.rstrip('/')+'/?wall=1&preview=1')
+        page.evaluate("""async()=>{
+          const wall=await window.villageWall;
+          const {drawPool}=await import('./draw-pool.js');
+          const picks=Array.from({length:400},(_,i)=>drawPool[(i*37+19)%drawPool.length]);
+          window.testSnapshot=(guests,sales,gifts)=>{
+            wall.sync({guests,sales,gifts},picks.slice(0,guests),true,null,'test');
+          };
+        }""")
+        for guests,sales,gifts in [(0,0,0),(400,300,150),(401,301,152),(1234,9876,1234),(999999,999999,999999)]:
+            page.evaluate("v=>testSnapshot(...v)",[guests,sales,gifts])
+            expect(page.locator('#guests-value')).to_have_text(f'{min(400,guests)}명')
+            expect(page.locator('#sales-value')).to_have_text(f'{min(300,sales)}건')
+            expect(page.locator('#gifts-value')).to_have_text(f'{min(150,gifts)}회')
+            for second in (17.5,25):
+                page.locator('#ending-seek').evaluate("""(s,t)=>{
+                    s.value=t;s.dispatchEvent(new Event('input'));
+                }""",second)
+                page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            expect(page.locator('#totals strong')).to_have_text([f'{n:,}' for n in (guests,sales,gifts)])
+            assert page.locator('#totals strong').evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth)")
         assert not errors, errors
         browser.close()
-        print('Passed 1920×1080 sky ascent, live totals and upward credit roll')
+        print('Passed 1920×1080 aerial finale, light paths, snowfall and held totals')
 
 
 if __name__ == '__main__':

@@ -27,7 +27,7 @@ export function endingRoute(town){
       const along=Math.max(0,Math.min(d,total)-leg.start);
       return [leg.a[0]+leg.dx*along,leg.a[1]+leg.dz*along];
     }
-    const begin=[160,195,225,255][i],end=[13650,14270,14960,15600][i];
+    const begin=[3000,3030,3060,3090][i],end=[6450,6630,6810,7000][i];
     const progress=ms=>Math.min(1,Math.max(0,(ms-begin)/(end-begin)));
     return {at,total,legs,progress};
   });

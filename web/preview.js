@@ -127,7 +127,7 @@ function setupStudio(){
     el('stop').hidden=!watching;
     const seconds=watching?Math.floor(screen('prepared-video').currentTime):0;
     el('time').textContent=preparing || (ready && !watching)
-      ?progress+'%':'0:'+String(seconds).padStart(2,'0')+' / 0:48';
+      ?progress+'%':'0:'+String(seconds).padStart(2,'0')+' / 0:25';
     if(status!==lastStatus){
       el('notice').textContent=status;
       lastStatus=status;
@@ -153,7 +153,7 @@ function setupStudio(){
   };
   reset();
   document.querySelector('main').hidden=false;
-  display.src='village/town/?wall=1&preview=1&v=17';
+  display.src='village/town/?wall=1&preview=1&v=18';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=16',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{
