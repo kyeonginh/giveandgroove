@@ -7,7 +7,31 @@ import {fields,units,summarize} from './round.js';
 const el=id=>document.getElementById(id);
 const limits={guests:400,sales:300,gifts:150};
 
+function partnerLogo(root){
+  const logo=root.createElement('img');
+  logo.className='partner-logo';
+  logo.src='village/town/credits/kiss-and-ride.webp';
+  logo.alt='Kiss & Ride';
+  return logo;
+}
+
 function setupPhone(session,root){
+  const style=root.createElement('link');
+  style.rel='stylesheet';
+  style.href='preview/phone.css?v=1';
+  root.head.append(style);
+  root.querySelector('.brand').append(partnerLogo(root));
+  // Reuse the exact arrows from the controls. Keep the detailed instructions
+  // and the receipt in the entry page's existing live region.
+  const globe=root.querySelector('.globe-frame');
+  for(const [action,text] of [['spin','Find your place.'],['send','Send it flying!']]){
+    const cue=root.createElement('p');
+    cue.className='entry-cue cue-'+action;
+    cue.setAttribute('aria-hidden','true');
+    cue.append(root.querySelector('#'+action+' svg').cloneNode(true),text);
+    globe.before(cue);
+  }
+
   const status=root.getElementById('status');
   session.render=setupEntry({
     root,uid:'visitor',state:()=>session,canWrite:()=>!session.phone.inert,
@@ -35,6 +59,7 @@ function setupStudio(){
   const station=setupStation({submit(){
     record('gifts','add',1,{localSnow:true});
   }});
+  document.querySelector('.station-logo').after(partnerLogo(document));
   const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){

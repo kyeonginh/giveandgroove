@@ -1,0 +1,20 @@
+/* Loaded only inside the Preview handset. */
+.entry-cue {
+  display:flex;justify-content:center;align-items:center;gap:.35em;
+  font:600 23px/1.3 var(--display);letter-spacing:.01em;
+  color:#fff1ce;margin-bottom:12px;
+}
+.entry-cue svg {
+  width:1em;height:1em;fill:none;stroke:var(--gold);stroke-width:2.5;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+#content:is([data-phase=start],[data-phase=rolling]) .cue-send,
+#content:not([data-phase=start],[data-phase=rolling]) .cue-spin {display:none}
+.reel header .brand {display:flex;align-items:center;gap:18px}
+.reel main:has(#content:not([hidden])) .brand img {width:110px}
+.reel main:has(#content:not([hidden])) .brand .partner-logo {width:105px}
+@media (prefers-reduced-motion:no-preference) {
+  [data-phase=rolling] .cue-spin svg {animation:spin 1.05s linear infinite}
+  [data-phase=ready] .cue-send svg {animation:point-up 1.6s ease-in-out infinite}
+  @keyframes point-up {35%{transform:translateY(-4px)}}
+}

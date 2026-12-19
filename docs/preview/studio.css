@@ -76,3 +76,7 @@
   .stepper button {width:34px;min-height:34px}
 }
 @media(max-height:540px) {.television:not(.large) {position:static}}
+
+.studio .station .partner-logo {
+  position:absolute;top:5.35%;left:22%;width:14cqw;opacity:.89;pointer-events:none;
+}
