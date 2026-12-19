@@ -178,6 +178,33 @@ def check_expired_links(browser, base):
     print("Expired links blocked before Firebase, live links preserved")
 
 
+def check_star_at_capacity(tablet, wall):
+    # At maximum depth the permanent bulbs are already lit. Watch for the
+    # actual star sprite on each canvas, not the brightness of the village.
+    canvases = [tablet.locator("#lookout"), wall.locator("#town")]
+    for canvas in canvases:
+        watch_star(canvas)
+    tablet.locator("#lever").press("Enter")
+    for canvas in canvases:
+        expect(canvas).to_have_attribute("data-star-drawn", "yes", timeout=8000)
+    expect(wall.locator("#gifts-value")).to_have_text("150회")
+    expect(wall.locator("#gift-focus")).to_be_hidden()
+
+
+def watch_star(canvas):
+    canvas.evaluate("""el => {
+        const ctx=el.getContext('2d'), draw=ctx.drawImage;
+        ctx.drawImage=function(image,...args) {
+            const result=draw.call(this,image,...args);
+            if(image.src?.includes('brass-topper') && this.globalAlpha>.5){
+                el.dataset.starDrawn='yes';
+                ctx.drawImage=draw;
+            }
+            return result;
+        };
+    }""")
+
+
 def check_preview(browser, base):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors, external = [], []
@@ -353,6 +380,10 @@ def check_preview(browser, base):
     page.locator("#gifts-minus").click()
     expect(station).to_have_attribute("data-phase", "standby")
     expect(lever).to_be_enabled()
+    earned_lights(150)
+    check_star_at_capacity(page, wall)
+    expect(page.locator("#gifts-total")).to_have_text("151회")
+    earned_lights(0)
     page.locator("#entry-tab").click()
     for field, value in (("sales", "1건"), ("gifts", "1회")):
         page.locator("#" + field + "-plus").click()
@@ -610,6 +641,11 @@ def check_pages(browser, base, password):
     expect(admin.locator("#gifts")).to_have_text("1회")
     payment.locator("#add").click()
     expect(admin.locator("#sales")).to_have_text("1건")
+    # Reload mid-gesture with a newer payment. Resume the existing timer.
+    screen.reload()
+    expect(snow).to_be_visible(timeout=8000)
+    watch_star(wall.locator("#town"))
+    expect(wall.locator("#town")).to_have_attribute("data-star-drawn", "yes", timeout=3000)
     expect(wall.locator("#gifts-value")).to_have_text("1회")
     expect(donation.locator(".station")).to_have_attribute("data-phase", "settling", timeout=11000)
     expect(lever).to_be_disabled()
@@ -630,6 +666,11 @@ def check_pages(browser, base, password):
         expect(wall.locator("#total-" + field)).to_contain_text(str(limit + 1))
         expect(wall.locator("#" + field + "-value")).to_have_text(str(limit) + unit)
     expect(wall.locator("#gift-focus")).to_be_visible()
+    expect(wall.locator("#gift-focus")).to_be_hidden(timeout=9000)
+    expect(donation.locator("#total")).to_have_text("151 donations")
+    check_star_at_capacity(donation, wall)
+    expect(admin.locator("#gifts")).to_have_text("152회")
+    expect(donation.locator("#total")).to_have_text("152 donations")
     for count in (402, 0):
         admin.locator("#stats article").first.get_by_text("수정").click()
         admin.locator("#amount").fill(str(count))

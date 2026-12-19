@@ -43,7 +43,7 @@ export function setupStation({submit,live}){
   const station=document.querySelector('.station'),tablet=station.closest('.tablet');
   const view=el('lookout'),lever=el('lever'),zoom=el('zoom-pad');
   let snow=snowField(),masks,contact;
-  let overlay,wall,lights,gesture,start,after,frame,locked=true;
+  let overlay,wall,gesture,start,after,frame,locked=true;
   const visible=()=>!tablet.hidden&&!locked;
   function refresh(){
     if(!visible()||!wall?.lookout)return;
@@ -55,7 +55,7 @@ export function setupStation({submit,live}){
     snow.update(age);
     if(!tablet.hidden){
       snow.draw(view,age,false,masks?.tablet);
-      if(lights&&age)illuminate(view.getContext('2d'),lights,age);
+      if(age)illuminate(view.getContext('2d'),wall.treeLights,age);
     }
     if(overlay)snow.draw(overlay,age,true,masks?.wall);
   }
@@ -108,7 +108,7 @@ export function setupStation({submit,live}){
     snow=snowField(id,wall.treeLights);
     start=performance.now();
     cancel();travel(1);status();
-    lights=submit()===false?null:wall.treeLights;
+    submit();
     frame=requestAnimationFrame(animate);
   }
   function sprinkle(x,y,drag=false){

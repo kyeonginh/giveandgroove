@@ -172,9 +172,12 @@ function salesAt(t) {
   if (motion.matches) return state.sales;
   return lightFrom + (state.sales-lightFrom)*ease((t-lightStart)/850);
 }
-function change(key, value, play = false) {
+function change(key, value, play = false, event) {
   const now = performance.now(), old = state[key];
-  if(value===old)return;
+  // Snow depth and permanent bulbs saturate at 150. Each new donation still
+  // starts a fresh timed effect, even when the visible depth stays the same.
+  const celebrate=key==='gifts' && play && value>=old;
+  if(value===old && !event)return;
   if(!projection)prepared.invalidate('수치가 바뀌었어요. 영상을 다시 준비해 주세요.');
   if(film) stopEnding();
   history.record(key,value);
@@ -197,10 +200,12 @@ function change(key, value, play = false) {
     // A second donation extends the same star, even if it has begun fading.
     const continuing=now<burstStart+stormDuration;
     starFrom=continuing?starLightAt(now):1;
-    burstStart = play && value>old ? now : -Infinity;
-    stormStart=burstStart;
+    stormDuration=event?.localSnow?snowEnd:5800;
+    burstStart=celebrate?now-(event?.snowAge??0):-Infinity;
+    // The lever supplies its own touch-driven snow on both cameras.
+    stormStart=event?.localSnow?-Infinity:burstStart;
     if(burstStart===-Infinity)giftStarAt=-Infinity;
-    else if(!continuing)giftStarAt=now+giftSweepDuration;
+    else if(!continuing)giftStarAt=burstStart+giftSweepDuration;
   }
   state[key] = value;
   if(key==='sales')prepareResidents();
@@ -352,7 +357,7 @@ function finalSnow(name){
   brush.drawImage(images[name+'-dusting'],0,0);
   brush.drawImage(images[name+'-deep'],0,0);
   brush.globalCompositeOperation='source-atop';
-  brush.fillStyle=name==='ground'?'rgba(4,4,3,.5823)':'rgba(4,4,3,.6551)';
+  brush.fillStyle=name==='ground'?'rgba(4,4,3,.595)':'rgba(4,4,3,.6551)';
   brush.fillRect(0,0,c.width,c.height);
   brush.globalCompositeOperation='source-over';
   if(name==='ground')brush.drawImage(images['roadside-snow'],0,0);
@@ -995,6 +1000,7 @@ async function start(){
       prepared.invalidate('현재 집계로 영상을 준비할 수 있어요.');
       const resetLayout=first || (event?.field==='guests' && event.action==='set') ||
         wallScene?.picks.some((pick,i)=>pick!==picks[i]);
+      const giftsChanged=first || totals.gifts!==wallScene?.totals.gifts;
       wallScene={totals,picks,round};
       wallKey=key;
       actual=totals;
@@ -1016,16 +1022,11 @@ async function start(){
       const added=picks.length>prior;
       change('guests',picks.length);
       change('sales',Math.min(totals.sales,purchaseLimit));
-      const donated=!first && event?.action==='add' && event.field==='gifts' && event.value>0;
-      if(donated && state.gifts===150 && totals.gifts>150){
-        // Extra donations restart only the foreground flakes. Leave the tree and depth alone.
-        stormFrom=stormAt(performance.now());
-        stormStart=performance.now();
+      if(giftsChanged){
+        const addedGift=!first && event?.action==='add' && event.field==='gifts' && event.value>0;
+        const celebrate=!closed && (event?.snowAge!=null ? event.snowAge<snowEnd : addedGift);
+        change('gifts',Math.min(totals.gifts,150),celebrate,event);
       }
-      if(donated || first)stormDuration=event?.localSnow?snowEnd:5800;
-      change('gifts',Math.min(totals.gifts,150),donated);
-      // The station renders the same flurry in both cameras.
-      if(event?.localSnow)stormStart=-Infinity;
       if(resetLayout){
         cancelFlights();arrivals=[];highlightUntil=-Infinity;
       }else{

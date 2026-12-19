@@ -228,21 +228,20 @@ function setupDonate(user){
     }
   });
   const station=setupStation({live,submit(){
-    const id=current,lightTree=summary.totals.gifts<150;
+    const id=current;
     status('');receipt.textContent=canTrack?'':pending;saving=true;
     set(path(eventPath()+id),{field:'gifts',action:'add',value:1,owner:user.uid,at:serverTimestamp()})
       .catch(error=>{
         if(current===id){current=null;station.clear();}
         fail(error,'기부 기록');
       }).finally(()=>{saving=false;render();});
-    return lightTree;
   }});
   village.onload=async()=>{
     wall=await village.contentWindow.villageWall;
     if(!wall?.lookout){status('Could not load the village. Please refresh.');return;}
     station.attach(null,wall);render();
   };
-  village.src='village/town/?wall=1&station=1&v=4';
+  village.src='village/town/?wall=1&station=1&v=5';
   return ()=>{
     const gifts=summary?.totals.gifts||0;
     el('total').textContent=gifts+(gifts===1?' donation':' donations');
@@ -270,7 +269,7 @@ function setupDonate(user){
       if(current && last?.id!==current){
         station.clear();current=null;
       }
-      wall.sync(summary.totals,summary.picks,!applied,villageEvent(summary),round,summary.joins);
+      wall.sync(summary.totals,summary.picks,!applied,villageEvent(summary,now()),round,summary.joins);
       applied=summary;
       station.refresh();
     }
@@ -514,7 +513,7 @@ function setupScreen(){
     const first=previousRound!==control.round;
     if(wasClosed && !control.closed)wall.clearFilm();
     wasClosed=control.closed;
-    wall.sync(summary.totals,summary.picks,first,villageEvent(summary),control.round,summary.joins,control.closed);
+    wall.sync(summary.totals,summary.picks,first,villageEvent(summary,now()),control.round,summary.joins,control.closed);
     receiveSnow(control,summary);
     previousRound=control.round;
     applied=summary;
@@ -527,7 +526,7 @@ function setupScreen(){
     receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1&v=65';
+  frame.src='village/town/?wall=1&v=66';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||

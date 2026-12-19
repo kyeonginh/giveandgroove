@@ -8,9 +8,14 @@ function stationGift(event){
     /^snow_[-_A-Za-z0-9]{20}$/.test(event.id);
 }
 
-export function villageEvent(summary){
+export function villageEvent(summary,time){
   const last=summary.events.at(-1);
-  return stationGift(last)?{...last,localSnow:true}:last;
+  // A payment or arrival may follow the lever before Screen receives its
+  // first snapshot. Match the same gesture and clock as the snow overlay.
+  const gift=summary.events.findLast(e=>e.field==='gifts');
+  if(!stationGift(gift))return last;
+  const age=Math.max(0,time-gift.at);
+  return {...last,localSnow:true,snowAge:age};
 }
 
 // Store only the current gesture in the round. A late subscriber can replay

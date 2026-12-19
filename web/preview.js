@@ -33,9 +33,7 @@ function setupStudio(){
   const screen=id=>display.contentDocument.getElementById(id);
   let wall,records=[],totals,lastStatus;
   const station=setupStation({submit(){
-    const lightTree=totals.gifts<limits.gifts;
     record('gifts','add',1,{localSnow:true});
-    return lightTree;
   }});
   const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
@@ -155,7 +153,7 @@ function setupStudio(){
   };
   reset();
   document.querySelector('main').hidden=false;
-  display.src='village/town/?wall=1&preview=1&v=16';
+  display.src='village/town/?wall=1&preview=1&v=17';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=16',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{
