@@ -44,29 +44,30 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
   account.append(heading,identity,notice,actions);
 
   el('connection').textContent='';
-  auth.languageCode='ko';
+  auth.languageCode=document.documentElement.lang;
+  const copy=(ko,en)=>page==='gifts'?en:ko;
   function form(mode){
     const signup=mode==='signup',reset=mode==='reset';
     login.hidden=false;
     status('');
-    title.textContent=signup?'운영진 회원가입':reset?'비밀번호 찾기':original;
+    title.textContent=signup?copy('운영진 회원가입','Staff sign up'):reset?copy('비밀번호 찾기','Forgot password?'):original;
     password.value='';
     passwordLabel.hidden=password.disabled=reset;
     password.autocomplete=signup?'new-password':'current-password';
     password.minLength=signup?8:1;
-    password.placeholder=signup?'8자 이상':'';
-    submit.textContent=signup?'인증 메일 받기':reset?'재설정 메일 받기':'로그인';
+    password.placeholder=signup?copy('8자 이상','At least 8 characters'):'';
+    submit.textContent=signup?copy('인증 메일 받기','Send verification email'):reset?copy('재설정 메일 받기','Send reset email'):copy('로그인','Sign in');
     links.replaceChildren();
     if(mode==='login'){
       const signupLink=document.createElement('a');
       signupLink.href=link('admin/')+'#signup';
-      signupLink.textContent='회원가입';
+      signupLink.textContent=copy('회원가입','Sign up');
       if(page==='admin')signupLink.onclick=e=>{e.preventDefault();form('signup');};
-      links.append(signupLink,button('비밀번호 찾기',()=>form('reset')));
+      links.append(signupLink,button(copy('비밀번호 찾기','Forgot password?'),()=>form('reset')));
     }else{
       const hint=document.createElement('small');
-      hint.textContent=signup?'이메일 인증 후 총관리자가 승인하면 운영 화면을 사용할 수 있어요.':'가입한 이메일로 비밀번호 재설정 링크를 보내요.';
-      links.append(hint,button('로그인으로 돌아가기',()=>form('login')));
+      hint.textContent=signup?copy('이메일 인증 후 총관리자가 승인하면 운영 화면을 사용할 수 있어요.','Verify your email and request access from an administrator.'):copy('가입한 이메일로 비밀번호 재설정 링크를 보내요.','Enter your email to receive a password reset link.');
+      links.append(hint,button(copy('로그인으로 돌아가기','Back to sign in'),()=>form('login')));
     }
     login.onsubmit=async e=>{
       e.preventDefault();
@@ -79,7 +80,7 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
           try{await sendPasswordResetEmail(auth,address);}
           catch(error){if(error.code!=='auth/user-not-found')throw error;}
           form('login');
-          status('가입한 주소라면 재설정 메일이 발송돼요. 스팸함도 확인해 주세요.');
+          status(copy('가입한 주소라면 재설정 메일이 발송돼요. 스팸함도 확인해 주세요.','If this address is registered, check your inbox for a reset link.'));
           return;
         }
         const method=signup?createUserWithEmailAndPassword:signInWithEmailAndPassword;
@@ -87,8 +88,8 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
         if(signup)await sendVerification(user);
         observe(user);
       }catch(error){
-        if(error.code==='auth/email-already-in-use')status('이미 가입한 이메일이에요. 로그인하거나 비밀번호 찾기를 이용해 주세요.');
-        else if(['auth/weak-password','auth/password-does-not-meet-requirements'].includes(error.code))status('더 강한 비밀번호로 다시 시도해 주세요.');
+        if(error.code==='auth/email-already-in-use')status(copy('이미 가입한 이메일이에요. 로그인하거나 비밀번호 찾기를 이용해 주세요.','This address is already registered. Sign in or reset your password.'));
+        else if(['auth/weak-password','auth/password-does-not-meet-requirements'].includes(error.code))status(copy('더 강한 비밀번호로 다시 시도해 주세요.','Please use a stronger password.'));
         else fail(error,signup?'회원가입':reset?'재설정 메일 발송':'로그인');
       }finally{
         password.value='';
@@ -100,19 +101,19 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
   async function sendVerification(user){
     try{
       await sendEmailVerification(user);
-      status('인증 메일을 보냈어요. 메일의 링크를 열고 이 화면으로 돌아오세요.');
+      status(copy('인증 메일을 보냈어요. 메일의 링크를 열고 이 화면으로 돌아오세요.','Open the verification link in your email, then return here.'));
     }catch(error){fail(error,'인증 메일 발송');}
   }
 
   function requestAccess(user){
     const application=ref(db,'operators/'+user.uid);
-    const apply=button(user.emailVerified?'승인 신청':'인증 완료 후 승인 신청',async()=>{
+    const apply=button(user.emailVerified?copy('승인 신청','Request access'):copy('인증 완료 후 승인 신청','Request access after verification'),async()=>{
       actions.inert=true;
       status('');
       try{
         await reload(user);
         if(!user.emailVerified){
-          status('이메일 인증을 먼저 완료해 주세요.');
+          status(copy('이메일 인증을 먼저 완료해 주세요.','Verify your email first.'));
           return;
         }
         await user.getIdToken(true);
@@ -120,23 +121,23 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
       }catch(error){fail(error,'승인 신청');}
       finally{actions.inert=false;}
     },'primary');
-    const resend=button('인증 메일 다시 받기',async()=>{
+    const resend=button(copy('인증 메일 다시 받기','Resend verification email'),async()=>{
       resend.disabled=true;
       await sendVerification(user);
       setTimeout(()=>{resend.disabled=false;},30000);
     });
     const bootstrap=document.createElement('details');
     bootstrap.className='setup';
-    bootstrap.innerHTML='<summary>최초 총관리자 설정</summary><p>처음 한 번만 Firebase 데이터에서 roles 아래에 내 UID를 키로, admin을 문자열 값으로 저장하세요.</p><input readonly aria-label="내 UID">';
+    bootstrap.innerHTML=page==='gifts'?'<summary>Administrator setup</summary><p>For initial setup, assign the admin role to this UID in Firebase.</p><input readonly aria-label="My UID">':'<summary>최초 총관리자 설정</summary><p>처음 한 번만 Firebase 데이터에서 roles 아래에 내 UID를 키로, admin을 문자열 값으로 저장하세요.</p><input readonly aria-label="내 UID">';
     const uid=bootstrap.querySelector('input');
     uid.value=user.uid;
     uid.onfocus=()=>uid.select();
     // Only a verified email from this account may enter the administrator's queue.
     onValue(application,snapshot=>{
       const pending=snapshot.exists();
-      heading.textContent=pending?'승인 대기 중':user.emailVerified?'운영진 승인 신청':'이메일 인증';
-      notice.textContent=pending?'총관리자가 승인하면 이 화면이 자동으로 바뀌어요.':
-        user.emailVerified?'승인을 신청하면 총관리자에게 이메일이 표시돼요.':'인증 메일의 링크를 연 다음 아래 버튼으로 승인을 신청하세요.';
+      heading.textContent=pending?copy('승인 대기 중','Pending approval'):user.emailVerified?copy('운영진 승인 신청','Request staff access'):copy('이메일 인증','Verify email');
+      notice.textContent=pending?copy('총관리자가 승인하면 이 화면이 자동으로 바뀌어요.','This page will update once approved.'):
+        user.emailVerified?copy('승인을 신청하면 총관리자에게 이메일이 표시돼요.','The administrator will see your email address.'):copy('인증 메일의 링크를 연 다음 아래 버튼으로 승인을 신청하세요.','Open the link in your email before requesting access.');
       actions.replaceChildren();
       if(!pending){
         actions.append(apply);
@@ -144,9 +145,9 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
       }else status('');
       actions.append(bootstrap);
     },error=>{
-      heading.textContent='승인 신청 연결 대기';
-      notice.textContent='총관리자에게 최신 계정 관리 규칙이 게시됐는지 확인해 주세요.';
-      actions.replaceChildren(button('다시 시도',()=>location.reload()),bootstrap);
+      heading.textContent=copy('승인 신청 연결 대기','Unable to check access');
+      notice.textContent=copy('총관리자에게 최신 계정 관리 규칙이 게시됐는지 확인해 주세요.','Ask the administrator to check account permissions.');
+      actions.replaceChildren(button(copy('다시 시도','Retry'),()=>location.reload()),bootstrap);
       fail(error,'승인 신청 조회');
     });
   }
@@ -174,14 +175,14 @@ export function operatorLogin({auth,db,page,link,subscribe,fail,status}){
       status('');
       if(!screens[page].includes(role)){
         account.hidden=false;
-        heading.textContent=names[role] || '접근 권한 확인';
-        notice.textContent='이 계정으로 사용할 화면을 선택해 주세요.';
+        heading.textContent=copy(names[role] || '접근 권한 확인','Available screens');
+        notice.textContent=copy('이 계정으로 사용할 화면을 선택해 주세요.','Choose a screen available to this account.');
         for(const [key,[path,label]] of Object.entries(routes)){
           if(!screens[key].includes(role))continue;
           const a=document.createElement('a');
           a.href=link(path);
           a.className='primary';
-          a.textContent=label;
+          a.textContent=copy(label,{admin:'Admin',screen:'Screen',staff:'Staff',gifts:'Donate',sales:'Payment'}[key]);
           actions.append(a);
         }
         return;

@@ -41,7 +41,7 @@ with sync_playwright() as runner:
         assert page.locator("#send").is_disabled()
         page.locator("#spin").click()
         page.wait_for_selector('#content[data-phase="ready"] #send:enabled', timeout=12000)
-        assert page.locator("#spin-label").inner_text() == "다시 뽑기"
+        assert page.locator("#spin-label").inner_text() == "Spin Again"
         assert page.locator("#venue").evaluate(has_art)
         assert page.locator("#result").text_content()
         page.wait_for_function("""() => performance.getEntriesByType('resource')

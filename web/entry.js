@@ -57,10 +57,8 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
     content.toggleAttribute('data-closed',Boolean(control?.closed));
     spin.disabled=!loaded || locked || rolling;
     send.disabled=locked || phase!=='ready';
-    el('spin-label').textContent=rolling?'뽑는 중':choice!=null?'다시 뽑기':'뽑기';
-    el('spin-en').textContent=rolling?'Spinning':choice!=null?'Spin Again':'Spin';
-    el('send-label').textContent=pending?'보내는 중':'보내기';
-    el('send-en').textContent=pending?'Sending':'Send';
+    el('spin-label').textContent=rolling?'Spinning':choice!=null?'Spin Again':'Spin';
+    el('send-label').textContent=pending?'Sending':'Send';
     if(complete){
       if(!cached && (!receipt?.done || receipt.pick!==entry.pick))savePick(entry.pick,true);
       reel.caption(entry.pick);
@@ -68,25 +66,12 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
       reel.show(choice);
     }
 
-    let message='Spin to discover your building.',hint='버튼을 눌러 내 건물을 뽑아보세요.';
-    if(complete){
-      message='Added to the village!';
-      hint='마을에 내 건물이 도착했어요.';
-    }else if(pending){
-      message='Look up at the village!';
-      hint='마을 화면을 봐 주세요.';
-    }else if(control?.closed){
-      message='Entry is closed.';
-      hint='입장이 마감됐어요.';
-    }else if(rolling){
-      message='Finding your building…';
-      hint='어떤 건물이 나올까요?';
-    }else if(choice!=null){
-      message='Send your building to the village, or spin again.';
-      hint='마을로 보내면 건물을 바꿀 수 없어요.';
-    }
-    el('instruction').textContent=message;
-    el('hint').textContent=hint;
+    el('instruction').textContent=complete?'Added to the village!':
+      pending?'Look up at the village!':
+      control?.closed?'Entry is closed.':
+      rolling?'Finding your building…':
+      choice!=null?'Send your building to the village or spin again. Once sent, it cannot be changed.':
+      'Spin to discover your building.';
     content.hidden=false;
   };
   render();

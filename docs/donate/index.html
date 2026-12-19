@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="../">
@@ -9,31 +9,31 @@
 <link rel="apple-touch-icon" href="menu/kr-180.png">
 <link rel="stylesheet" href="event.css?v=5">
 <link rel="stylesheet" href="menu/design.css">
-<script src="config.js"></script><script type="module" src="app.js?v=28"></script>
+<script src="config.js"></script><script type="module" src="app.js?v=30"></script>
 <link rel="stylesheet" href="menu/page.css">
 <link rel="stylesheet" href="preview/station.css?v=8">
 <link rel="stylesheet" href="donate/donate.css?v=2">
 </head>
 <body class="backstage" data-page="gifts">
 <main>
-<header><a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a><strong class="page-label" lang="en">Donate</strong><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button><a class="back" href="./">메인</a></header>
+<header><a class="brand" href="./" aria-label="Home"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a><strong class="page-label" lang="en">Donate</strong><span id="connection">Connecting…</span><button id="logout" hidden>Sign out</button><a class="back" href="./">Home</a></header>
 <p id="status" role="status"></p>
 <form id="login" class="panel narrow" hidden>
 <i class="toy gift" aria-hidden="true"></i>
-<h1>기부 기록</h1>
-<label>이메일<input id="email" type="email" required autocomplete="username"></label>
-<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
-<button class="primary">로그인</button></form>
+<h1>Donate</h1>
+<label>Email<input id="email" type="email" required autocomplete="username"></label>
+<label>Password<input id="password" type="password" required autocomplete="current-password"></label>
+<button class="primary">Sign in</button></form>
 <section id="content" hidden>
 <div class="tablet">
   <div class="station-mount"></div>
   <div class="donate-actions">
-    <output id="total" aria-label="기부 합계"></output>
-    <button id="zoom-pad" aria-expanded="false">확대</button>
+    <output id="total" aria-label="Total donations"></output>
+    <button id="zoom-pad" aria-expanded="false">Expand</button>
   </div>
   <p id="receipt" role="status"></p>
 </div>
-<iframe hidden title="마을 장면" id="village" tabindex="-1"></iframe>
+<iframe hidden title="Village" id="village" tabindex="-1"></iframe>
 </section>
 </main>
 </body></html>

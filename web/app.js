@@ -39,20 +39,28 @@ const canWrite = ()=>connected && control && !control.closed && !busy;
 function fail(error, step='저장') {
   console.error(error);
   const code=error.code || '';
-  if(code==='PERMISSION_DENIED' || code==='permission-denied'){
-    if(guest){
-      status('입장 정보를 확인할 수 없어요. 현장 스태프에게 이 화면을 보여 주세요. ('+step+', DB 권한 오류)');
+  if(guest || page==='gifts'){
+    if(code==='PERMISSION_DENIED'||code==='permission-denied'){
+      status(guest?'We could not verify your entry. Please show this screen to staff.':'Access denied. Please check your account permissions.');
+    }else if(['auth/invalid-credential','auth/invalid-email','auth/wrong-password','auth/user-not-found'].includes(code)){
+      status('Check your email and password.');
+    }else if(code==='auth/too-many-requests'){
+      status('Too many attempts. Please try again later.');
+    }else if(step==='이미지'){
+      status('Could not load the building. Please try again.');
     }else{
-      status(step+' 권한이 없어요. Firebase Realtime Database 규칙과 운영 계정의 역할을 확인해 주세요.');
+      status('Please check your connection and try again.'+(code?' ('+code+')':''));
     }
+    return;
+  }
+  if(code==='PERMISSION_DENIED' || code==='permission-denied'){
+    status(step+' 권한이 없어요. Firebase Realtime Database 규칙과 운영 계정의 역할을 확인해 주세요.');
   }else if(code==='auth/operation-not-allowed'){
-    status('Firebase에서 '+(guest?'익명':'이메일/비밀번호')+' 로그인이 꺼져 있어요. 운영자에게 알려 주세요.');
+    status('Firebase에서 이메일/비밀번호 로그인이 꺼져 있어요. 운영자에게 알려 주세요.');
   }else if(code==='auth/too-many-requests'){
     status('로그인 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
   }else if(['auth/invalid-credential','auth/invalid-email','auth/wrong-password','auth/user-not-found'].includes(code)){
     status('이메일 또는 비밀번호를 확인해 주세요.');
-  }else if(step==='이미지'){
-    status('건물 이미지를 불러오지 못했어요. 다시 시도해 주세요.');
   }else{
     status(step+'에 실패했어요. 네트워크를 확인한 뒤 다시 시도해 주세요.'+(code?' ('+code+')':''));
   }
@@ -77,7 +85,7 @@ function subscribeGuest(user){
       connection.textContent='';
     }else if(!fallback && !waiting){
       waiting=setTimeout(switchTransport,4000);
-      connection.textContent='입장 확인 중…';
+      connection.textContent='Checking entry…';
     }
     render();
   };
@@ -122,7 +130,7 @@ function subscribeGuest(user){
     unsubscribe?.();
     goOffline(db);
     connected=false;
-    connection.textContent='다시 연결 중…';
+    connection.textContent='Reconnecting…';
     render();
     fallback=entryHttp({
       user,local,initial,
@@ -153,7 +161,7 @@ function subscribe(user,role) {
   onValue(ref(db,'.info/serverTimeOffset'),s=>{clockOffset=s.val()||0;render();});
   onValue(ref(db,'.info/connected'),s=>{
     connected=s.val();
-    el('connection').textContent=connected ? '● 연결됨' : '재연결 중…';
+    el('connection').textContent=page==='gifts' ? (connected?'Connected':'Reconnecting…') : (connected?'● 연결됨':'재연결 중…');
     render();
   });
   onValue(path('control'),s=>{
@@ -204,7 +212,7 @@ async function record(field,value,action='add',target) {
 function setupDonate(user){
   const village=el('village'),receipt=el('receipt');
   let wall,applied,round,current,saving=false,canTrack=false,trackingFailed=false;
-  const pending='눈 위치 연동 대기 중입니다. 송출 화면에는 마을 전체에 눈이 내려요.';
+  const pending='The big screen shows snow across the whole village until touch tracking connects.';
   const live=snowSender({
     begin(){
       if(!canWrite()||!summary||saving)return;
@@ -216,7 +224,7 @@ function setupDonate(user){
     online:()=>connected&&!control.closed,
     fail(){
       trackingFailed=true;
-      receipt.textContent='눈 위치 전송이 중단됐어요. 기부 횟수는 다시 입력하지 마세요.';
+      receipt.textContent='Touch tracking stopped. Please do not record the donation again.';
     }
   });
   const station=setupStation({live,submit(){
@@ -231,12 +239,13 @@ function setupDonate(user){
   }});
   village.onload=async()=>{
     wall=await village.contentWindow.villageWall;
-    if(!wall?.lookout){status('마을을 열 수 없어요. 새로고침해 주세요.');return;}
+    if(!wall?.lookout){status('Could not load the village. Please refresh.');return;}
     station.attach(null,wall);render();
   };
   village.src='village/town/?wall=1&station=1&v=4';
   return ()=>{
-    el('total').textContent=(summary?.totals.gifts||0)+'회';
+    const gifts=summary?.totals.gifts||0;
+    el('total').textContent=gifts+(gifts===1?' donation':' donations');
     if(round!==control?.round){
       receipt.textContent='';
       round=control?.round;current=applied=null;station.clear();
@@ -253,8 +262,8 @@ function setupDonate(user){
         render();
       });
     }
-    if(control?.closed)receipt.textContent='행사가 마감됐어요.';
-    else if(receipt.textContent==='행사가 마감됐어요.')receipt.textContent=trackingFailed?pending:'';
+    if(control?.closed)receipt.textContent='The event has ended.';
+    else if(receipt.textContent==='The event has ended.')receipt.textContent=trackingFailed?pending:'';
     if(!wall||!summary||!canWrite()||(!canTrack&&!trackingFailed)){station.lock(true);return;}
     if(applied!==summary){
       const last=summary.events.findLast(e=>e.field==='gifts');

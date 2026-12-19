@@ -13,7 +13,7 @@ function setupPhone(session,root){
     root,uid:'visitor',state:()=>session,canWrite:()=>!session.phone.inert,
     status:message=>{status.textContent=message;},
     fail:()=>{
-      status.textContent='건물 이미지를 불러오지 못했어요.';
+      status.textContent='Could not load the building. Please try again.';
       const retry=root.getElementById('retry');
       retry.hidden=false;
       retry.onclick=()=>root.location.reload();
@@ -157,7 +157,7 @@ function setupStudio(){
   document.querySelector('main').hidden=false;
   display.src='village/town/?wall=1&preview=1&v=16';
   // Browser history can restore a previous menu navigation inside the phone.
-  const entryURL=new URL('enter/?preview=1&v=14',document.baseURI).href;
+  const entryURL=new URL('enter/?preview=1&v=15',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{
     setupPhone(session,phone.contentDocument);
   });

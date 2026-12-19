@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="../">
@@ -11,7 +11,7 @@
 <link rel="preload" as="image" href="/join/snow-globe.webp">
 <link rel="preload" as="image" href="/join/venues.webp?v=4">
 <link rel="stylesheet" href="event.css?v=5">
-<link rel="stylesheet" href="join/reel.css?v=17">
+<link rel="stylesheet" href="join/reel.css?v=18">
 </head>
 <body data-page="join" class="reel">
 <main>
@@ -19,8 +19,8 @@
 <a class="brand"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a>
 <span id="connection"></span>
 </header>
-<p id="status" role="status" lang="ko"></p>
-<button id="retry" hidden>다시 시도 (Retry)</button>
+<p id="status" role="status" lang="en"></p>
+<button id="retry" hidden>Retry</button>
 <section id="content" hidden>
 <script>
 if (new URLSearchParams(location.search).has('preview')) {
@@ -30,8 +30,8 @@ if (new URLSearchParams(location.search).has('preview')) {
 } else {
   const brand=document.querySelector('.brand');
   brand.href='./';
-  brand.setAttribute('aria-label','메인으로');
-  document.getElementById('connection').textContent='연결 중…';
+  brand.setAttribute('aria-label','Home');
+  document.getElementById('connection').textContent='Connecting…';
 }
 </script>
 <div class="globe-frame">
@@ -44,16 +44,15 @@ if (new URLSearchParams(location.search).has('preview')) {
 </div>
 <div class="message" aria-live="polite">
   <p id="instruction" lang="en"></p>
-  <small id="hint" lang="ko"></small>
 </div>
 <div class="reel-actions">
   <button id="spin" disabled>
     <span class="keycap" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M22.8 12A9.15 9.15 0 1 0 21 20M23.3 4.5V12H16"/></svg></span>
-    <span class="key-label"><span id="spin-label">뽑기</span> <span lang="en" id="spin-en">Spin</span></span>
+    <span id="spin-label">Spin</span>
   </button>
-  <button id="send" disabled aria-describedby="instruction hint">
+  <button id="send" disabled aria-describedby="instruction">
     <span class="keycap" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M14 23V5M5.5 13.5 14 5l8.5 8.5"/></svg></span>
-    <span class="key-label"><span id="send-label">보내기</span> <span lang="en" id="send-en">Send</span></span>
+    <span id="send-label">Send</span>
   </button>
 </div>
 </section>
@@ -75,7 +74,7 @@ if(new URLSearchParams(location.search).has('preview')){
     notice.textContent=text;
     retry.hidden=false;
   }
-  const timeout=setTimeout(()=>stalled('입장 확인이 지연되고 있어요. 연결을 확인하고 다시 시도해 주세요.'),12000);
+  const timeout=setTimeout(()=>stalled('Check your connection and try again.'),12000);
   const observer=new MutationObserver(()=>{
     if(!panel.hidden){
       clearTimeout(timeout);
@@ -88,8 +87,8 @@ if(new URLSearchParams(location.search).has('preview')){
   });
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
   // WebKit resolves inline import() relative to /enter/ even with a base element.
-  import('/config.js').then(()=>import('/app.js?v=29')).catch(()=>{
-    stalled('입장 화면을 불러오지 못했어요. 다시 시도해 주세요.');
+  import('/config.js').then(()=>import('/app.js?v=30')).catch(()=>{
+    stalled('Could not load the snow globe. Please try again.');
   });
 }
 </script>

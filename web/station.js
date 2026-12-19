@@ -69,8 +69,8 @@ export function setupStation({submit,live}){
     station.classList.toggle('snowing',busy);
     lever.disabled=locked||busy||after!=null;
     view.tabIndex=busy?0:-1;
-    el('forecast').textContent=locked?(overlay?'엔딩 진행 중':'마을 연결 대기 중'):
-      busy?'눈을 내릴 곳을 누르거나 쓸어 주세요':after!=null?'눈이 그치고 있어요':'레버를 끝까지 내려 주세요';
+    el('forecast').textContent=locked?(overlay?'Finale in progress':'Connecting to the village'):
+      busy?'Tap or swipe to make it snow':after!=null?'The snow is settling':'Pull the lever all the way down';
   }
   function cancel(){
     gesture=null;station.classList.remove('pulling');
@@ -171,7 +171,7 @@ export function setupStation({submit,live}){
   function expand(open){
     cancel();tablet.classList.toggle('large',open);
     zoom.setAttribute('aria-expanded',String(open));
-    zoom.textContent=open?'축소':'확대';
+    zoom.textContent=open?'Collapse':'Expand';
     document.body.style.overflow=open?'hidden':'';
   }
   zoom.onclick=()=>expand(!tablet.classList.contains('large'));
