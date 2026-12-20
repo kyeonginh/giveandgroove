@@ -1,6 +1,8 @@
 """Exercise the operator and guest pages on isolated local Firebase emulators."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import base64
+import hashlib
 import json
 import secrets
 import shutil
@@ -55,6 +57,8 @@ def check_rules(staff):
     denied(path, token, dict(event, pick=96))
     denied(path, token, dict(event, field="gifts", action="add"))
     denied(path, token, dict(event, field="sales", action="add"))
+    denied(path, token, event)
+    data("wall/live/control","owner",dict(round="first",gate="first",closed=False,entryOpen=True))
     data(path, token, event)
     denied(path, token, event)
     denied(path + "_other", token, event)
@@ -78,75 +82,69 @@ def check_rules(staff):
     print("Guest, staff, lever, snow and duplicate-entry rules passed")
 
 
-def check_team(browser, base, password):
-    """Use the Auth emulator mail outbox. Nothing is sent to real addresses."""
-    auth = "http://127.0.0.1:9099/"
-    test_email = "new-" + secrets.token_hex(5) + "@example.test"
+def verifier(level, password):
+    salt = ("giveandgroove/2026/" + level).encode()
+    return base64.b64encode(hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600000)).decode()
 
-    def code(kind):
-        outbox = auth + "emulator/v1/projects/demo-interaction-tree/oobCodes"
-        with urlopen(outbox) as res:
-            messages = json.load(res)["oobCodes"]
-        return next(m["oobCode"] for m in messages
-                    if m["email"] == test_email and m["requestType"] == kind)
 
-    def open_admin():
-        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
-        page.on("dialog", lambda dialog: dialog.accept())
-        page.goto(base + "admin/")
-        return page
+def check_sessions(password):
+    device = create_user()
+    uid, token = device["localId"], device["idToken"]
+    grant = "sessions/" + uid
+    attempt = "accessAttempts/" + uid
+    at = {".sv": "timestamp"}
+    code = verifier("device", password + "-device")
+    for path in ("accessKeys", "accessKeys/admin", attempt, "sessions"):
+        denied(path, token)
+    denied("accessKeys/device", token, code)
+    denied(grant, token, dict(level="admin", at=at))
+    denied(attempt, token, dict(level="admin", at=at, proof=code))
+    data(attempt, token, dict(level="device", at=at, proof=code))
+    denied(attempt, token)
+    denied(grant, token, dict(level="device", at=at))
+    denied(grant, token, dict(level="admin", at=at))
+    data(grant, "owner", dict(level="device", at=at))
+    denied("wall/live/control", token, dict(round="first",gate="first",closed=False,entryOpen=True))
+    denied("wall/live/command", token, dict(at=at,action="play",device="x",round="first",id="x"))
+    events="wall/live/rounds/first/events"
+    denied(events+"/sale", token, dict(owner=uid,field="sales",action="add",value=1,at=at))
+    denied(events+"/reset", token, dict(owner=uid,field="gifts",action="set",value=100,at=at))
+    data(grant, "owner", dict(level="admin", at=100))
+    denied(events, token)
+    print("Password isolation, private proof, authorization and expiry passed")
 
-    def credentials(page, address):
-        page.locator("#email").fill(address)
-        page.locator("#password").fill(password)
-        page.locator("#login button.primary").click()
 
-    admin = open_admin()
-    credentials(admin, "admin@example.test")
-    admin.locator("#open-team").click(timeout=10000)
-    expect(admin.locator("#members")).to_contain_text("총관리자")
-    expect(admin.locator("#members li").filter(has_text="(나)").locator("select")).to_have_count(0)
-    new = open_admin()
-    new.get_by_text("회원가입", exact=True).click()
-    credentials(new, test_email)
-    apply = new.get_by_role("button", name="인증 완료 후 승인 신청")
-    apply.click(timeout=10000)
-    expect(new.locator("#status")).to_contain_text("인증을 먼저")
-    expect(admin.locator("#pending")).not_to_contain_text(test_email)
-    expect(new.locator("#content")).to_be_hidden()
-    url = auth + "identitytoolkit.googleapis.com/v1/accounts:update?key=demo-key"
-    body = json.dumps({"oobCode": code("VERIFY_EMAIL")}).encode()
-    with urlopen(Request(url, body, {"Content-Type": "application/json"})) as res:
-        assert res.status == 200
-    apply.click()
-    expect(new.locator(".account")).to_contain_text("승인 대기 중")
-    pending = admin.locator("#pending li").filter(has_text=test_email)
-    expect(pending).to_be_visible()
-    pending.locator("select").select_option("staff")
-    pending.get_by_text("승인", exact=True).click()
-    expect(new.locator(".account")).to_contain_text("기부 기록", timeout=12000)
-    expect(new.locator("#content")).to_be_hidden()
-    row = admin.locator("#members li").filter(has_text=test_email)
-    row.locator("select").select_option("manager")
-    row.get_by_text("변경", exact=True).click()
-    expect(new.locator("#stats")).to_be_visible(timeout=12000)
-    expect(new.locator("#open-team")).to_be_hidden()
-    expect(new.locator("#reset-event")).to_be_hidden()
-    new.get_by_role("button", name="기부 추가").click()
-    expect(admin.locator("#gifts")).to_have_text("1회")
-    row.get_by_text("삭제", exact=True).click()
-    expect(new.locator(".account")).to_contain_text("운영진 승인 신청", timeout=12000)
-    expect(new.locator("#content")).to_be_hidden()
-    expect(admin.locator("#pending")).not_to_contain_text(test_email)
-    new.locator("#logout").click()
-    new.get_by_text("비밀번호 찾기", exact=True).click()
-    new.locator("#email").fill(test_email)
-    new.locator("#login button.primary").click()
-    expect(new.locator("#status")).to_contain_text("재설정 메일")
-    assert code("PASSWORD_RESET")
-    new.context.close()
-    admin.context.close()
-    print("Registration, verification, approval, role change, removal and password reset passed")
+def unlock(page, password):
+    expect(page.locator("#email")).to_have_count(0)
+    page.locator("#password").fill(password)
+    page.locator("#login button.primary").click()
+
+
+def check_access(browser, base, password):
+    page=browser.new_page()
+    page.goto(base+"admin/#signup")
+    unlock(page,password+"-device")
+    expect(page.locator("#status")).to_contain_text("암호",timeout=10000)
+    expect(page.locator("#content")).to_be_hidden()
+    unlock(page,password)
+    expect(page.locator("#toggle-entry")).to_be_enabled(timeout=10000)
+    attempts=data("accessAttempts","owner") or {}
+    assert len(attempts)==1  # Only the intentionally unconsumed rules-test attempt.
+    sessions=data("sessions","owner")
+    assert all(set(session)=={"level","at"} for session in sessions.values())
+    page.reload()
+    expect(page.locator("#toggle-entry")).to_be_enabled()
+    page.locator("#logout").click()
+    expect(page.locator("#login")).to_be_visible()
+    assert len(data("sessions","owner")) == len(sessions)-1
+    page.goto(base+"preview/?device=ipad")
+    expect(page.locator("#login")).to_be_visible()
+    expect(page.locator("#content")).to_be_hidden()
+    assert page.locator("#phone").get_attribute("src") is None
+    unlock(page,password)
+    expect(page.locator("#status")).to_contain_text("암호")
+    page.context.close()
+    print("Admin, device password separation, session restore, sign out and Preview gate passed")
 
 
 def check_expired_links(browser, base):
@@ -218,7 +216,8 @@ def check_logo_order(root):
     assert star["x"] + star["width"] < right["x"]
 
 
-def check_preview(browser, base):
+def check_preview(browser, base, password):
+    before = data("wall/live", "owner")
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors, external = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -231,6 +230,7 @@ def check_preview(browser, base):
     page.get_by_role("link", name="preview").click()
     expect(page).to_have_url(base + "preview/")
     expect(page.locator("header .page-label")).to_have_text("Preview")
+    unlock(page,password+"-device")
     phone = page.frame_locator("#phone")
     wall = page.frame_locator("#display")
     expect(wall.locator("#guests-value")).to_have_text("0명", timeout=20000)
@@ -357,8 +357,13 @@ def check_preview(browser, base):
         return gold>100;
     }""")
     tap(.19, .4)
-    page.wait_for_timeout(200)
-    assert snowy(.19, .4)
+    # Wait for the first painted flurry on software-rendered runners.
+    for _ in range(10):
+        page.wait_for_timeout(50)
+        if snowy(.19,.4):
+            break
+    else:
+        raise AssertionError("No flurry above the first touch within 500 ms")
     expect(station).to_have_attribute("data-phase", "snow")
     expect(station.locator(".swipe-hint")).to_be_hidden()
     tap(.76, .69)
@@ -443,7 +448,9 @@ def check_preview(browser, base):
     page.reload()
     expect(page.locator("#guests-total")).to_have_text("0명")
     assert page.evaluate("localStorage.getItem('give-groove.pick.live')") == "untouched"
+    external = [url for url in external if not url.startswith(("http://127.0.0.1:9099/", "http://127.0.0.1:9000/", "ws://127.0.0.1:9000/"))]
     assert not external and not errors, (external, errors)
+    assert before == data("wall/live", "owner")
     page.context.close()
     print("Six routes and isolated preview phone, projection, counters, ending and reset passed")
 
@@ -524,18 +531,16 @@ def check_pages(browser, base, password):
         else:
             expect(page.locator("header .page-label")).to_have_text(route.capitalize())
         if role:
-            page.locator("#email").fill(role + "@example.test")
-            page.locator("#password").fill(password)
-            page.locator("#login button.primary").click()
+            unlock(page,password+"-device" if role=="device" else password)
         return page
 
     admin = open_page("admin", "admin")
     admin.locator("#reset-event").click()
-    screen = open_page("screen", "display")
+    screen = open_page("screen", "device")
     wall = screen.frame_locator("#wall")
-    clerk = open_page("staff", "staff")
-    donation = open_page("donate", "staff")
-    payment = open_page("payment", "staff")
+    clerk = open_page("staff", "admin")
+    donation = open_page("donate", "device")
+    payment = open_page("payment", "admin")
     expect(admin.locator("#health")).to_contain_text("송출 중", timeout=30000)
     expect(admin.locator("#preview")).to_be_visible()
     check_screen_mode(screen)
@@ -551,6 +556,19 @@ def check_pages(browser, base, password):
             "c => !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)")
 
     phone = open_page("enter")
+    expect(phone.locator("#entry-wait")).to_be_visible()
+    expect(phone.locator("#content")).to_be_hidden()
+    expect(payment.locator("#add")).to_be_enabled()
+    admin.locator("#toggle-entry").click()
+    expect_empty_globe(phone, "start")
+    admin.locator("#toggle-entry").click()
+    expect(phone.locator("#entry-wait")).to_be_visible()
+    guest=create_user()
+    live=data("wall/live/control","owner")
+    denied("wall/live/rounds/"+live["round"]+"/events/"+guest["localId"]+"_"+live["gate"],
+           guest["idToken"],dict(owner=guest["localId"],field="guests",action="join",pick=0,value=1,at={".sv":"timestamp"}))
+    admin.locator("#toggle-entry").click()
+    print("Entry waits for Admin start, opens live and can pause independently")
     expect_empty_globe(phone, "start")
     expect(admin.locator("#guests")).to_have_text("0명")
     phone.reload()
@@ -725,6 +743,8 @@ def check_pages(browser, base, password):
     admin.locator("#reset-event").click()
     expect(admin.locator("#sales")).to_have_text("0건")
     phone.emulate_media(reduced_motion="reduce")
+    expect(phone.locator("#entry-wait")).to_contain_text("Entry opens soon")
+    admin.locator("#toggle-entry").click()
     expect_empty_globe(phone, "start")
     phone.locator("#spin").click()
     phone.locator("#send").press("Enter")
@@ -770,7 +790,9 @@ if __name__ == "__main__":
         account = create_user(role + "@example.test", password)
         accounts[role] = account
         data("roles/" + account["localId"], "owner", role)
+    data("accessKeys", "owner", {"device":verifier("device",password+"-device"), "admin":verifier("admin",password)})
     check_rules(accounts["staff"])
+    check_sessions(password)
     admin, manager = accounts["admin"], accounts["manager"]
     denied("roles/" + admin["localId"], admin["idToken"], "staff")
     denied("roles/" + manager["localId"], manager["idToken"], "admin")
@@ -793,8 +815,8 @@ if __name__ == "__main__":
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
             args=["--enable-unsafe-swiftshader"])
         check_expired_links(browser, f"http://127.0.0.1:{server.server_port}/")
-        check_preview(browser, f"http://127.0.0.1:{server.server_port}/")
-        check_team(browser, f"http://127.0.0.1:{server.server_port}/", password)
+        check_access(browser, f"http://127.0.0.1:{server.server_port}/", password)
+        check_preview(browser, f"http://127.0.0.1:{server.server_port}/", password)
         check_entry_fallback(browser, f"http://127.0.0.1:{server.server_port}/")
         check_pages(browser, f"http://127.0.0.1:{server.server_port}/", password)
         browser.close()

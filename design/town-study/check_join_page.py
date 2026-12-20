@@ -23,11 +23,19 @@ with sync_playwright() as runner:
     try:
         page.wait_for_function("""() => document.getElementById('status').textContent ||
             !document.getElementById('spin').disabled ||
-            document.getElementById('instruction').textContent.includes('Entry is closed')""",
+            document.getElementById('entry-wait')?.hidden === false""",
             timeout=25000)
     except PlaywrightTimeoutError:
         print("Timed out waiting for entry status")
-    print("Anonymous login completed:", page.locator("#content").is_visible())
+    waiting = page.locator("#entry-wait").is_visible()
+    print("Anonymous login completed:", waiting or page.locator("#content").is_visible())
+    if waiting:
+        assert page.locator("#content").is_hidden()
+        assert page.locator("#spin").is_disabled() and page.locator("#send").is_disabled()
+        assert not page.locator("#status").text_content()
+        print("Entry locked. No event written.")
+        browser.close()
+        raise SystemExit(0)
     has_art = "c => c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)"
     assert not page.locator("#venue").evaluate(has_art)
     assert not page.locator("#result").text_content()

@@ -43,6 +43,19 @@ export function setupEntry({uid,state,canWrite,status,fail,submit,persist=false,
       choice=receipt?.pick??null;
       status('');
     }
+    if(persist){
+      const waiting=el('entry-wait');
+      waiting.hidden=!control || (control.entryOpen===true && !control.closed);
+      if(!waiting.hidden){
+        waiting.querySelector('h1').textContent=control.closed?'Entry is closed':'Entry opens soon';
+        waiting.querySelector('p').textContent=control.closed?'Thank you for joining us.':'Stay here. This page will open automatically.';
+      }
+      if(!control || !waiting.hidden){
+        spin.disabled=send.disabled=true;
+        content.hidden=true;
+        return;
+      }
+    }
     const cached=!summary && receipt?.done;
     const entry=cached?receipt:summary?.entry;
     if(!entry && (!summary || (persist && !loaded))){

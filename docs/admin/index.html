@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="menu/kr-32.png">
 <link rel="icon" type="image/svg+xml" href="menu/kr.svg">
 <link rel="apple-touch-icon" href="menu/kr-180.png">
-<link rel="stylesheet" href="event.css?v=5">
+<link rel="stylesheet" href="event.css?v=6">
 <link rel="stylesheet" href="menu/design.css">
-<script src="config.js"></script><script type="module" src="app.js?v=34"></script>
+<script src="config.js"></script><script type="module" src="app.js?v=38"></script>
 <link rel="stylesheet" href="menu/page.css">
 </head>
 <body class="backstage" data-page="admin">
@@ -19,15 +19,16 @@
 <form id="login" class="panel narrow" hidden>
 <i class="toy mixer" aria-hidden="true"></i>
 <h1>행사 관리</h1>
-<label>이메일<input id="email" type="email" required autocomplete="username"></label>
-<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
-<button class="primary">로그인</button>
+<label>관리자 암호<input id="password" type="password" required autocomplete="current-password"></label>
+<button class="primary">열기</button>
 </form>
 <section id="content" hidden>
 <nav>
 <h1>행사 관리</h1>
-<button id="open-team" hidden>계정 관리</button><button id="qr">입장 QR</button><a data-admin data-route="screen/" target="_blank">송출 화면 ↗</a>
+<button id="qr">입장 QR</button><a data-admin data-route="screen/" target="_blank">송출 화면 ↗</a>
 </nav>
+<div class="panel row entry-controls"><strong id="entry-state" role="status">입장 대기</strong>
+<button id="toggle-entry" class="primary" disabled>입장 시작</button></div>
 <div class="stats" id="stats"></div>
 <div class="dashboard">
 <section class="panel">
@@ -50,25 +51,6 @@
 </div>
 <footer><a data-route="staff/" target="_blank" rel="noopener">기부 내역 ↗</a><a data-route="donate/" target="_blank">기부 아이패드 ↗</a><a data-route="payment/" target="_blank">결제 담당 ↗</a>
 <button data-admin class="danger" id="reset-event">전체 초기화</button></footer>
-<dialog id="team" aria-labelledby="team-title">
-<div class="row"><h2 id="team-title">계정 관리</h2><button onclick="this.closest('dialog').close()">닫기</button></div>
-<div class="team-invite">
-<p>운영진 추가</p>
-<small>가입 링크를 공유하고 이메일 인증을 마친 신청자를 승인하세요.</small>
-<button id="invite">가입 링크 복사</button>
-<input id="invite-url" readonly hidden aria-label="회원가입 링크">
-</div>
-<p id="team-status" role="status"></p>
-<h3>승인 대기</h3><ul id="pending"></ul>
-<h3>운영 계정</h3><ul id="members"></ul>
-<details class="setup">
-<summary>역할별 권한</summary>
-<p><b>총관리자</b><br>계정, 송출, 엔딩, 행사 마감과 초기화 등 전체 관리</p>
-<p><b>운영진</b><br>입장, 결제, 기부 수치 수정과 송출 상태 확인</p>
-<p><b>스태프</b><br>기부 및 결제 입력과 본인 직전 입력 취소</p>
-<p><b>송출 담당</b><br>마을 송출</p>
-</details>
-</dialog>
 <dialog id="qr-modal"><h2>입장 QR</h2><canvas id="code"></canvas><a download="give-groove.png" id="download">QR 저장</a><a id="join-link" target="_blank">입장 화면 ↗</a><button onclick="this.closest('dialog').close()">닫기</button></dialog>
 <dialog id="edit"><form><h2 id="edit-title"></h2><label>수정할 수치<input required id="amount" type="number" min="0" max="999999" step="1"></label><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">취소</button><button class="primary">적용</button></div></form></dialog>
 </section>

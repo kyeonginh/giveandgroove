@@ -1,8 +1,8 @@
 import {initializeApp} from 'firebase/app';
 import {initializeAuth, signInAnonymously, connectAuthEmulator,
   browserSessionPersistence, browserLocalPersistence} from 'firebase/auth';
-import {getDatabase, goOffline, goOnline, ref, push, set, onValue, serverTimestamp, update, connectDatabaseEmulator} from 'firebase/database';
-import {operatorLogin, teamManagement} from './accounts.js';
+import {getDatabase, goOffline, goOnline, ref, push, set, onValue, serverTimestamp, update, runTransaction, connectDatabaseEmulator} from 'firebase/database';
+import {operatorLogin, accessLevel} from './accounts.js';
 import QRCode from 'qrcode';
 import {acceptEventLink} from '../docs/event-link.js';
 import {entryHttp} from './entry-http.js';
@@ -27,7 +27,7 @@ const status = text => {
   el('status').textContent = text;
   if(guest && el('retry'))el('retry').hidden=!text;
 };
-const initial = {round:'first', gate:'first', closed:false};
+const initial = {round:'first', gate:'first', closed:false, entryOpen:false};
 let control, summary, unsubscribe, connected=false, clockOffset=0, busy=false;
 let render = ()=>{};
 const now = ()=>Date.now()+clockOffset;
@@ -43,7 +43,7 @@ function fail(error, step='저장') {
     if(code==='PERMISSION_DENIED'||code==='permission-denied'){
       status(guest?'We could not verify your entry. Please show this screen to staff.':'Access denied. Please check your account permissions.');
     }else if(['auth/invalid-credential','auth/invalid-email','auth/wrong-password','auth/user-not-found'].includes(code)){
-      status('Check your email and password.');
+      status('Check your password.');
     }else if(code==='auth/too-many-requests'){
       status('Too many attempts. Please try again later.');
     }else if(step==='이미지'){
@@ -60,7 +60,7 @@ function fail(error, step='저장') {
   }else if(code==='auth/too-many-requests'){
     status('로그인 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
   }else if(['auth/invalid-credential','auth/invalid-email','auth/wrong-password','auth/user-not-found'].includes(code)){
-    status('이메일 또는 비밀번호를 확인해 주세요.');
+    status('암호를 확인해 주세요.');
   }else{
     status(step+'에 실패했어요. 네트워크를 확인한 뒤 다시 시도해 주세요.'+(code?' ('+code+')':''));
   }
@@ -90,7 +90,7 @@ function subscribeGuest(user){
     render();
   };
   render=setupEntry({
-    uid:user.uid, state:()=>({control,summary}), canWrite, status, fail, persist:true,
+    uid:user.uid, state:()=>({control,summary}), canWrite:()=>control?.entryOpen===true && canWrite(), status, fail, persist:true,
     async submit(pick){
       const event={field:'guests',action:'join',value:1,pick,at:serverTimestamp(),owner:user.uid};
       if(fallback)return fallback(control,event);
@@ -152,9 +152,14 @@ function subscribeGuest(user){
   }
 }
 
-function subscribe(user,role) {
+function subscribe(user) {
   el('content').hidden=false;
-  if(page==='admin') setupAdmin(user,role);
+  if(page==='preview'){
+    // Only the access check uses Firebase. No live wall listeners in Preview.
+    import(link('preview.js?v=36')).catch(error=>fail(error,'Preview 로딩'));
+    return;
+  }
+  if(page==='admin') setupAdmin();
   else if(page==='screen') setupScreen();
   else if(page==='gifts')render=setupDonate(user);
   else setupStaff(user);
@@ -180,7 +185,7 @@ function subscribe(user,role) {
 }
 
 async function start(){
-  const app = initializeApp(config, guest ? 'admission' : page==='staff' ? 'tally' : 'operator');
+  const app = initializeApp(config, guest ? 'admission' : accessLevel(page));
   if(guest && el('retry'))el('retry').onclick=()=>location.reload();
   auth=initializeAuth(app,{persistence:guest?browserLocalPersistence:browserSessionPersistence});
   db=getDatabase(app);
@@ -200,7 +205,7 @@ async function start(){
     subscribeGuest(auth.currentUser);
     return;
   }
-  operatorLogin({auth,db,page,link,subscribe,fail,status});
+  operatorLogin({auth,db,page,subscribe,fail,status});
 }
 
 async function record(field,value,action='add',target) {
@@ -285,7 +290,7 @@ function setupStaff(user){
   render=()=>{
     const total=summary?.totals[field] || 0;
     el('total').textContent=total+units[field];
-    previous=summary?.events.findLast(e=>e.field===field && (e.action==='set' || (e.owner===user.uid && e.action==='add' && e.value===1)));
+    previous=summary?.events.findLast(e=>e.field===field && (e.action==='set' || ((field==='gifts' || e.owner===user.uid) && e.action==='add' && e.value===1)));
     if(previous?.action==='set')previous=null;
     const disabled=!summary || !canWrite();
     if(add)add.disabled=disabled;
@@ -300,7 +305,7 @@ function setupStaff(user){
     await new Promise(resolve=>setTimeout(resolve,650));
   });
   undo.onclick=()=>{
-    if(!previous || !confirm('내 직전 입력을 취소할까요?'))return;
+    if(!previous || !confirm(field==='gifts'?'마지막 기부를 취소할까요?':'내 직전 입력을 취소할까요?'))return;
     const target=previous.id;
     operation(async()=>{
       await record(field,-1,'undo',target);
@@ -309,12 +314,7 @@ function setupStaff(user){
   };
 }
 
-function setupAdmin(user,role){
-  if(role==='admin')teamManagement(db,user,link);
-  else {
-    for(const node of document.querySelectorAll('[data-admin]'))node.hidden=true;
-    el('content').querySelector('h1').textContent='행사 관리 (운영진)';
-  }
+function setupAdmin(){
   document.querySelectorAll('[data-route]').forEach(a=>{a.href=link(a.dataset.route);});
   el('join-link').href=link('enter/');
   el('qr').onclick=async()=>{
@@ -374,10 +374,21 @@ function setupAdmin(user,role){
     };
     el('stats').append(card);
   }
+  el('toggle-entry').onclick=()=>operation(async()=>{
+    const entryOpen=!control.entryOpen;
+    if(control.closed || (!entryOpen && !confirm('QR 입장을 일시 중지할까요? 결제와 기부는 계속돼요.')))return;
+    const round=control.round;
+    const result=await runTransaction(path('control'),current=>{
+      const live=current || initial;
+      if(live.round!==round || live.closed)return;
+      return {...live,entryOpen};
+    },{applyLocally:false});
+    if(!result.committed)status('행사 상태가 바뀌었어요. 다시 확인해 주세요.');
+  });
   el('close-event').onclick=()=>{
     const next=!control.closed;
     if(confirm(next?'집계를 마감할까요? QR 입장, 결제, 기부와 수치 수정이 모두 중단돼요.':'집계를 다시 열까요? 준비한 엔딩은 해제돼요.'))
-      operation(()=>set(path('control'),{...control,closed:next}));
+      operation(()=>set(path('control'),{...control,closed:next,entryOpen:false}));
   };
   el('reset-event').onclick=()=>{
     if(confirm('행사 전체를 초기화할까요? 기존 기록을 보관하고 모든 수치를 0으로 되돌려요.')){
@@ -406,6 +417,10 @@ function setupAdmin(user,role){
     const preparing=current && device.preparing, watching=current && device.watching;
     const ready=current && device.ready;
     const locked=!fresh || !closed || busy || !summary;
+    const open=control?.entryOpen===true && !closed;
+    el('entry-state').textContent=closed?'집계 마감':open?'입장 진행 중':'입장 대기';
+    el('toggle-entry').textContent=open?'입장 중지':'입장 시작';
+    el('toggle-entry').disabled=!summary || !connected || busy || Boolean(closed);
     el('close-event').textContent=closed?'마감 해제':'집계 마감';
     el('close-event').disabled=!summary || !connected || busy || Boolean(closed && (preparing || watching));
     el('gate-label').textContent=closed?'집계 마감 완료':'집계 진행 중';

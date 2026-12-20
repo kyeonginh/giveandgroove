@@ -11,7 +11,7 @@
 <link rel="preload" as="image" href="/join/snow-globe.webp">
 <link rel="preload" as="image" href="/join/venues.webp?v=4">
 <link rel="stylesheet" href="event.css?v=5">
-<link rel="stylesheet" href="join/reel.css?v=19">
+<link rel="stylesheet" href="join/reel.css?v=20">
 </head>
 <body data-page="join" class="reel">
 <main>
@@ -21,6 +21,10 @@
 </header>
 <p id="status" role="status" lang="en"></p>
 <button id="retry" hidden>Retry</button>
+<section id="entry-wait" hidden role="status">
+  <h1>Entry opens soon</h1>
+  <p>Stay here. This page will open automatically.</p>
+</section>
 <section id="content" hidden>
 <script>
 if (new URLSearchParams(location.search).has('preview')) {
@@ -68,7 +72,7 @@ if(new URLSearchParams(location.search).has('preview')){
   const retry=document.getElementById('retry');
   retry.onclick=()=>location.reload();
   function stalled(text){
-    if(!panel.isConnected || !panel.hidden || notice.textContent)return;
+    if(!panel.isConnected || !panel.hidden || !document.getElementById('entry-wait').hidden || notice.textContent)return;
     document.getElementById('connection').textContent='';
     notice.dataset.delayed="true";
     notice.textContent=text;
@@ -76,7 +80,7 @@ if(new URLSearchParams(location.search).has('preview')){
   }
   const timeout=setTimeout(()=>stalled('Check your connection and try again.'),12000);
   const observer=new MutationObserver(()=>{
-    if(!panel.hidden){
+    if(!panel.hidden || !document.getElementById('entry-wait').hidden){
       clearTimeout(timeout);
       observer.disconnect();
       if(notice.dataset.delayed){
@@ -85,9 +89,10 @@ if(new URLSearchParams(location.search).has('preview')){
       }
     }
   });
+  observer.observe(document.getElementById('entry-wait'),{attributes:true,attributeFilter:['hidden']});
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
   // WebKit resolves inline import() relative to /enter/ even with a base element.
-  import('/config.js').then(()=>import('/app.js?v=31')).catch(()=>{
+  import('/config.js').then(()=>import('/app.js?v=38')).catch(()=>{
     stalled('Could not load the snow globe. Please try again.');
   });
 }

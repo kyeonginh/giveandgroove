@@ -80,12 +80,12 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffda
 .backstage #login {gap:16px;margin-top:clamp(28px,7vh,90px);padding:28px clamp(22px,6vw,36px)}
 .backstage #login h1 {text-align:center;margin:0}
 .backstage #login .toy {width:76px;margin:0 auto -7px}
-.backstage input:not([type=range]),.backstage #team select,.backstage .team-invite {background:#082821;border-color:#507565;color:#fff4de}
+.backstage input:not([type=range]) {background:#082821;border-color:#507565;color:#fff4de}
 .backstage .row span,.backstage small,.backstage time,.backstage .step small,.backstage #film-status {color:#cddecf}
 .backstage #health{color:#a9edba}
 .backstage #health.off{color:#ffa291}
 .backstage #health.warn{color:var(--gold)}
-.backstage button:not(.primary,.auth-links button),.backstage a:not(.brand,.auth-links a,.setup a){
+.backstage button:not(.primary),.backstage a:not(.brand){
   background:linear-gradient(#2c5848,#184137);border-color:#72866e;box-shadow:inset 0 1px #efdfad2b,0 2px #011d18;
 }
 .backstage .primary{
@@ -95,7 +95,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffda
 .backstage button:active{transform:translateY(2px);box-shadow:none}
 .backstage button:not(:disabled):hover,.backstage a:hover,.studio a:hover {filter:brightness(1.15)}
 .backstage #login label {font-weight:600;font-size:.95rem}
-.backstage .auth-links {margin-top:4px}
 .backstage .step b {background:#356557}
 .backstage .step.active b {background:var(--gold)}
 .backstage .back {padding:8px 15px;display:flex;gap:8px;align-items:center;font-size:14px}

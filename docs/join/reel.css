@@ -176,3 +176,7 @@ body.reel[data-page] {
   .reel header {margin-bottom:6px}
   body.reel[data-page] {--art:min(112vw,56svh)}
 }
+
+.reel #entry-wait {margin:20px auto 0;max-width:270px}
+.reel #entry-wait h1 {font:600 25px/1.25 var(--display);margin:0 0 8px;color:var(--gold)}
+.reel #entry-wait p {font-size:15px;color:#e2eddf}

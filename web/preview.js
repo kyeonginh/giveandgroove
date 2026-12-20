@@ -183,7 +183,7 @@ function setupStudio(){
     render(true);
   };
   reset();
-  document.querySelector('main').hidden=false;
+  document.querySelector('.devices').hidden=false;
   display.src='village/town/?wall=1&preview=1&v=22';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=16',document.baseURI).href;

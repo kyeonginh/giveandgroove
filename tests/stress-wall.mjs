@@ -76,7 +76,7 @@ async function batch(name,count,parallel,run){
 assert.equal(await data('wall/live'),null,'Use a fresh emulator');
 const staff=await signup({email:env.WALL_STAFF_EMAIL,password:env.WALL_STAFF_PASSWORD});
 await data('roles/'+staff.localId,'staff');
-await data('wall/live/control',{round:'first',closed:false,gate:'first'});
+await data('wall/live/control',{round:'first',closed:false,gate:'first',entryOpen:true});
 const paced=process.argv.includes('--paced');
 const visitors=paced?[]:await batch('guest auth',400,100,()=>signup());
 function join(i){
