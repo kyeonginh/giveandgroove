@@ -77,7 +77,8 @@ assert.equal(await data('wall/live'),null,'Use a fresh emulator');
 const staff=await signup({email:env.WALL_STAFF_EMAIL,password:env.WALL_STAFF_PASSWORD});
 await data('roles/'+staff.localId,'staff');
 await data('wall/live/control',{round:'first',closed:false,gate:'first'});
-const visitors=await batch('guest auth',400,100,()=>signup());
+const paced=process.argv.includes('--paced');
+const visitors=paced?[]:await batch('guest auth',400,100,()=>signup());
 function join(i){
   const user=visitors[i];
   return data(events+'/'+user.localId+'_first',{
@@ -102,8 +103,26 @@ async function snow(){
   assert.equal((await data(round+'snow',undefined,staff)).trace,trace);
   console.log('snow trace 240/240 in',Math.round(performance.now()-start),'ms');
 }
+async function pacedJoins(){
+  // Space starts even when the emulator pauses. Include anonymous sign-in.
+  const pending=[],times=[];
+  const start=performance.now();
+  for(let i=0;i<400;i++){
+    if(i)await sleep(334);
+    pending.push((async()=>{
+      const at=performance.now();
+      visitors[i]=await signup();
+      await join(i);
+      times.push(performance.now()-at);
+    })());
+  }
+  await Promise.all(pending);
+  times.sort((a,b)=>a-b);
+  console.log('paced auth + join',{count:times.length,seconds:+((performance.now()-start)/1000).toFixed(2),
+    p95:Math.round(times[379]),max:Math.round(times.at(-1))});
+}
 const [,payments]=await Promise.all([
-  batch('joins',400,100,join),
+  paced?pacedJoins():batch('joins',400,100,join),
   batch('webhooks',360,12,i=>pay(i%301)),
   batch('gifts',151,8,i=>gift(i+1)),
   snow()

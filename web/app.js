@@ -526,7 +526,7 @@ function setupScreen(){
     receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1&v=68';
+  frame.src='village/town/?wall=1&v=69';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||

@@ -1,4 +1,5 @@
-import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=1';
+import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=2';
+import {fixedView} from './fixed-view.js?v=1';
 import {realtimeEnding} from './realtime-ending.js?v=1';
 import {snowEnd, strandLight, starLight} from './snow-timing.js';
 import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
@@ -34,6 +35,7 @@ const encoder=projection && query.has('encoder');
 const tablet=projection && query.has('station');
 const preview=projection && query.has('preview');
 const realtime=projection && !tablet && !encoder;
+const backdrop=realtime?fixedView(canvas,W,H):null;
 const highRes=projection && !tablet && !preview;
 const filmWidth=highRes ? (query.has('uhd') ? 3840 : 1920) : 1280;
 let detail=false;
@@ -452,11 +454,8 @@ function groundPass(ctx,scene,depth,sales,settled,spill,shot){
   ctx.restore();
 }
 
-function prepareLayers(checkpoint){
-  const depth=clamp(state.gifts/snowLimit),scene=settledFrames(depth);
-  const {guests,sales}=state;
-  return buildLayers({
-    town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint,
+function sceneryPass(scene,depth,guests){
+  return {
     ground:(brush,level)=>groundPass(brush,scene,depth,level,guests,0),
     prop(brush,b,level,mask){
       if(b.kind==='stone')return drawBedFaces(brush,b.stone.faces,route,depth);
@@ -466,7 +465,24 @@ function prepareLayers(checkpoint){
       drawShop(brush,b,scene,level,0);
       brush.restore();
     }
-  });
+  };
+}
+function prepareLayers(checkpoint){
+  const depth=clamp(state.gifts/snowLimit),scene=settledFrames(depth);
+  const {guests,sales}=state;
+  return buildLayers({town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint,
+    ...sceneryPass(scene,depth,guests)});
+}
+
+// Compositor animations finish independently. Commit a prefix in plot order
+// so a delayed landing can never expose the next building ahead of its flight.
+function landedCount(){
+  for(const [index,effect] of flights){
+    if(!effect.landed)return index;
+    effect.settle();flights.delete(index);
+    arrivals[index]=undefined;
+  }
+  return state.guests;
 }
 function shopShadow(ctx,b,progress){
   const [x,y]=b.p;
@@ -514,7 +530,15 @@ function paint(t,ms=filmTime(t),capture=false) {
   while (!film && !motion.matches && settled && arrivals[settled-1] !== undefined && t < arrivals[settled-1]+(projection?settleDuration:500)) settled--;
   const giftGlow=film?0:giftLightAt(t);
   const spill=film?shot.plazaLight*(1-shot.flight):.4*giftGlow;
-  if(layers){
+  // Keep the original per-fixture light curve during a payment transition.
+  const cached=backdrop && !film && !capture && sales===state.sales &&
+    (motion.matches ? t>=highlightUntil : typeof flightLayer.animate==='function');
+  if(cached){
+    const occupied=landedCount();
+    const {ground,prop}=sceneryPass(settledScene,depth,occupied);
+    backdrop.draw(ctx,sorted,occupied,sales,depth,ground,prop);
+    plazaGlow(ctx,spill);
+  }else if(layers){
     layers.draw(ctx,shot,route,visibleStreet);
     plazaGlow(ctx,spill);
   }else groundPass(ctx,settledScene,depth,sales,settled,spill,shot);
@@ -523,6 +547,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   const ignition=film?shot.strand:0;
   const treePower = film ? .80 : Math.min(1,.80+.2*giftGlow);
   showCredits(shot.credits);
+  const occlusion=cached?backdrop:layers;
   const actors=residents.map(r=>({kind:'resident',resident:r,p:r.p,depth:-r.p[1]}));
   const drawOrder=actors.length?sorted.concat(actors).sort((a,b)=>b.depth-a.depth):sorted;
   const highlights=[];
@@ -531,15 +556,15 @@ function paint(t,ms=filmTime(t),capture=false) {
       const resident=b.resident;
       const [dx,dy]=[resident.p[0]-town.tree[0],resident.p[1]-town.tree[1]];
       const warmth=.80*spill*clamp((154-Math.hypot(dx,2*dy))/58);
-      if(layers)ctx.save();
-      if(!layers || clipResident(ctx,layers.depths,...resident.p,W)){
+      if(occlusion)ctx.save();
+      if(!occlusion || clipResident(ctx,occlusion.depths,...resident.p,W)){
         drawResident(ctx,images.residents,resident,crowdLight[dx<0?1:0],warmth);
       }
-      if(layers)ctx.restore();
+      if(occlusion)ctx.restore();
       continue;
     }
-    if(layers && b.kind!=='tree'){
-      if(b.index<guestCount)drawEaveWave(ctx,b,finale,ms,shot);
+    if(occlusion && b.kind!=='tree'){
+      if(layers && b.index<guestCount)drawEaveWave(ctx,b,finale,ms,shot);
       continue;
     }
     if(b.kind==='stone'){
@@ -1071,6 +1096,7 @@ async function start(){
         change('gifts',Math.min(totals.gifts,snowLimit),celebrate,event);
       }
       if(resetLayout){
+        backdrop?.reset();
         cancelFlights();arrivals=[];highlightUntil=-Infinity;
       }else{
         if(previousSales!==state.sales || previousGifts!==state.gifts){

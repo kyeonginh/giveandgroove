@@ -33,23 +33,10 @@ export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,
   const base=await views(sales),lit=sales<limit?await views(limit):null;
   const roof=surface(W,H),c=roof.getContext('2d');
   const trail=surface(W,H).getContext('2d');
-  // Stamp the atlas once. Retain the nearest static object at every half world pixel.
-  const depths=new Uint16Array(W*H*4);
-  const temp=surface(384,384).getContext('2d',{willReadFrequently:true});
+  const {depths,stamp}=depthWriter(W,H);
   for(const [index,b] of objects.entries()){
     if(index%64===0)await checkpoint(76+Math.floor(22*index/objects.length));
-    const left=Math.floor(b.p[0])-96,top=Math.floor(b.p[1])-96;
-    temp.setTransform(2,0,0,2,-left*2,-top*2);
-    temp.clearRect(left,top,192,192);
-    prop(temp,b,0,true);
-    c.drawImage(temp.canvas,left,top,192,192);
-    const data=temp.getImageData(0,0,384,384).data,d=Math.round(-b.depth*4);
-    for(let j=Math.max(0,-top*2);j<Math.min(384,(H-top)*2);j++){
-      const offset=(top*2+j)*2*W+left*2;
-      for(let i=Math.max(0,-left*2);i<Math.min(384,(W-left)*2);i++){
-        if(data[(384*j+i)*4+3]>110) depths[offset+i]=d;
-      }
-    }
+    stamp(b,prop,c);
   }
 
   function drawScenery(ctx,[far,close],shot){
@@ -79,6 +66,29 @@ export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,
       ctx.drawImage(trail.canvas,0,0);
     }
   };
+}
+
+// A live arrival can land behind an existing shop. Keep the nearest
+// depth regardless of insertion order, using the same mask as the finale.
+export function depthWriter(W,H){
+  // Stamp the atlas once. Retain the nearest static object at every half world pixel.
+  const depths=new Uint16Array(W*H*4);
+  const temp=surface(384,384).getContext('2d',{willReadFrequently:true});
+  function stamp(b,prop,roof){
+    const left=Math.floor(b.p[0])-96,top=Math.floor(b.p[1])-96;
+    temp.setTransform(2,0,0,2,-left*2,-top*2);
+    temp.clearRect(left,top,192,192);
+    prop(temp,b,0,true);
+    roof?.drawImage(temp.canvas,left,top,192,192);
+    const data=temp.getImageData(0,0,384,384).data,d=Math.round(-b.depth*4);
+    for(let j=Math.max(0,-top*2);j<Math.min(384,(H-top)*2);j++){
+      const offset=(top*2+j)*2*W+left*2;
+      for(let i=Math.max(0,-left*2);i<Math.min(384,(W-left)*2);i++){
+        if(data[(384*j+i)*4+3]>110) depths[offset+i]=Math.max(depths[offset+i],d);
+      }
+    }
+  }
+  return {depths,stamp};
 }
 
 // Clip just the portion of the moving sprite hidden by a nearer shop or bench.

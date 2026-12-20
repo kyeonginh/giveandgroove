@@ -32,7 +32,12 @@ def check(browser, width, url):
         marker = "paint(t);dirty=false;lastWalkFrame=t;"
         assert marker in source.text()
         route.fulfill(response=source, body=source.text().replace(
-            marker, "if(playing && filmTime(t)<titleAt) window.paints.push(performance.now());" + marker))
+            marker, "if(playing && filmTime(t)<titleAt) window.paints.push(performance.now());" + marker) + """
+        window.snapshot=(t,rebuild)=>{
+          if(rebuild)backdrop.reset();
+          paint(t);
+          return ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        };""")
 
     page.route("**/town/live.js*", instrument)
     page.goto(url+"village/town/?wall=1")
@@ -51,27 +56,43 @@ def check(browser, width, url):
     assert page.locator('#town').evaluate('c=>c.width') == width
     page.wait_for_timeout(1500)
     print(width, "pixel width")
-    for base, count in ((0, 5), (0, 100), (300, 5), (300, 100)):
-        page.evaluate("base=>update(base,true,base>0)", base)
-        page.wait_for_timeout(1600)
-        frames = page.evaluate("""([base, count]) => new Promise(resolve=>{
-          let added=0;
-          const times=[], start=performance.now();
-          function tick(){
-            const now=performance.now();
-            times.push(now);
-            while(added<count && now-start >= added*5000/count){
-              added++;
-              update(base+added,false,base>0);
-            }
-            if(now-start < 7000 || added < count) requestAnimationFrame(tick);
-            else resolve(times);
-          }
-          requestAnimationFrame(tick);
-        })""", [base, count])
-        expect(page.locator("#totals strong").first).to_have_text(str(base+count))
-        stats(f"{base} to {base+count} arrivals in 5s plus 2s settling (rAF)", frames)
-    expect(page.locator("#flights > div")).to_have_count(0, timeout=25000)
+    for base in (0, 300):
+        for rate in (1, 2, 3):
+            count = 5 * rate
+            page.evaluate("base=>update(base,true,base>0)", base)
+            page.wait_for_timeout(1600)
+            frames = page.evaluate("""([base, count]) => new Promise(resolve=>{
+              let added=0;
+              const times=[], start=performance.now();
+              function tick(){
+                const now=performance.now();
+                times.push(now);
+                while(added<count && now-start >= added*5000/count){
+                  added++;
+                  update(base+added,false,base>0);
+                }
+                if(now-start < 7000 || added < count) requestAnimationFrame(tick);
+                else resolve(times);
+              }
+              requestAnimationFrame(tick);
+            })""", [base, count])
+            expect(page.locator("#totals strong").first).to_have_text(str(base+count))
+            expect(page.locator("#flights > div")).to_have_count(0, timeout=25000)
+            stats(f"{base} to {base+count} arrivals in 5s plus 2s settling (rAF)", frames)
+    if width == 1920:
+        # Freeze the walkers. The 15 incremental landings must match a fresh
+        # draw of the same plots, allowing for antialiasing on clipped edges.
+        changed = page.evaluate("""() => {
+          const t=performance.now();
+          const partial=snapshot(t,false);
+          const full=snapshot(t,true);
+          let changed=0;
+          for(let i=0;i<full.length;i++) if(Math.abs(full[i]-partial[i])>12) changed++;
+          return changed;
+        }""")
+        print("incremental vs rebuild, channels differing by >12", changed)
+        assert changed < 100, changed
+    page.evaluate("update(400,true)")
     page.evaluate("wall.command('prepare')")
     start = monotonic()
     page.wait_for_function("wall.report().ready", timeout=30000)

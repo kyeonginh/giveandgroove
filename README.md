@@ -69,12 +69,12 @@ firebase emulators:exec --only auth,database --project demo-interaction-tree "py
 
 #### 부하 테스트
 
-아래 두 검사는 따로 실행합니다. 첫 검사는 빈 로컬 에뮬레이터에 관객 400명(최대 100개 요청 병렬), 결제 웹훅 360건(중복 59건 포함), 기부 152회와 눈 좌표 240개를 보냅니다. 결제는 수신 함수에 모의 요청을 전달합니다. 외부 결제망과 운영 Firebase의 연결 한도는 측정하지 않습니다.
+아래 두 검사는 따로 실행합니다. 첫 검사는 빈 로컬 에뮬레이터에 관객 400명(초당 최대 3명, 익명 로그인 포함), 결제 웹훅 360건(중복 59건 포함), 기부 152회와 눈 좌표 240개를 보냅니다. 결제는 수신 함수에 모의 요청을 전달합니다. 외부 결제망과 운영 Firebase의 연결 한도는 측정하지 않습니다.
 
-두 번째 검사는 로컬 Chromium으로 1080p와 4K에서 입장 속도와 마을 규모를 바꿔 봅니다. 입장 때는 5초간 입력과 이후 2초간 브라우저 프레임 콜백 간격을, 엔딩 때는 마지막 고정 화면 전까지 그리기 호출 간격을 측정합니다. 현장 송출 장비에서의 실제 표시 속도와 다를 수 있습니다.
+두 번째 검사는 로컬 Chromium에서 송출 화면 한 개를 열어 1080p와 4K를 차례로 검사합니다. 빈 마을과 건물 300개가 있는 마을에 각각 초당 1명, 2명, 3명을 추가합니다. 입장 때는 5초간 입력과 이후 2초간 브라우저 프레임 콜백 간격을, 엔딩 때는 마지막 고정 화면 전까지 그리기 호출 간격을 측정합니다. 현장 송출 장비에서의 실제 표시 속도와 다를 수 있습니다.
 
 ```sh
-firebase emulators:exec --only auth,database --project demo-interaction-tree "node tests/stress-wall.mjs"
+firebase emulators:exec --only auth,database --project demo-interaction-tree "node tests/stress-wall.mjs --paced"
 python design/town-study/bench_screen.py
 ```
 
