@@ -1,4 +1,4 @@
-import {endingShot,frameCamera,shadeVillage} from './ending.js?v=33';
+import {endingShot,frameCamera,shadeVillage} from './ending.js?v=34';
 import {drawEndingPaths} from './ending-roads.js?v=8';
 
 function surface(width,height){
@@ -9,7 +9,7 @@ function surface(width,height){
 
 // Build each view at display density. The close view supplies the centre of
 // the zoom instead of stretching a crop from the wide view. No movie encoder.
-export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,prop,checkpoint}){
+export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,prop,checkpoint,settledDepths}){
   const {width:W,height:H}=town;
   const width=canvas.width,height=canvas.height;
   const wide=endingShot(0,town,false),near=endingShot(12000,town,false);
@@ -33,10 +33,15 @@ export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,
   const base=await views(sales),lit=sales<limit?await views(limit):null;
   const roof=surface(W,H),c=roof.getContext('2d');
   const trail=surface(W,H).getContext('2d');
-  const {depths,stamp}=depthWriter(W,H);
+  // With a settled wall we already have all the occlusion pixels. Only the
+  // street glow needs a silhouette. Avoid a second depth grid and avoid
+  // reading back an entire 384px tile for every shop on mobile.
+  const writer=settledDepths?null:depthWriter(W,H);
+  const depths=settledDepths??writer.depths;
   for(const [index,b] of objects.entries()){
     if(index%64===0)await checkpoint(76+Math.floor(22*index/objects.length));
-    stamp(b,prop,c);
+    if(writer)writer.stamp(b,prop,c);
+    else prop(c,b,0,true);
   }
 
   function drawScenery(ctx,[far,close],shot){

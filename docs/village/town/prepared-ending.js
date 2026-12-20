@@ -48,12 +48,12 @@ export function preparedEnding({stage,key,duration,filmWidth,assets,begin,render
 
   // The projection owns playback. Only the off-screen scene advances the movie clock.
   async function encode(progress,signal){
-    const [{encodeEnding}]=await Promise.all([import('./lane/encoder.js?v=2'),assets()]);
+    const [{encodeEnding}]=await Promise.all([import('./lane/encoder.js?v=3'),assets()]);
     signal.throwIfAborted();
     const canvas=document.createElement('canvas');canvas.width=filmWidth;canvas.height=filmWidth*9/16;
     const ctx=canvas.getContext('2d',{alpha:false});
-    return encodeEnding(canvas,duration,ms=>{
-      render(ctx,ms);drawCredits(ctx,credits);
+    return encodeEnding(canvas,duration,async ms=>{
+      await render(ctx,ms);drawCredits(ctx,credits);
     },progress,signal);
   }
   async function background(scene,progress,signal){

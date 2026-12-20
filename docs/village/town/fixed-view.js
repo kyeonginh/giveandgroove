@@ -1,4 +1,4 @@
-import {depthWriter} from './ending-layers.js?v=3';
+import {depthWriter} from './ending-layers.js?v=4';
 
 // The live camera never moves. Keep one opaque surface at the actual output
 // resolution. The tree, residents, arrivals and weather remain independent.
@@ -68,5 +68,12 @@ export function fixedView(canvas,w,h){
     previous=residents.map(({p:[x,y]})=>rect(x-9,y-26,18,31));
     previous.push(rect(630,190,340,370));
   }
-  return {reset,draw,invalidateFrame(){previous=null;},get depths(){return depth.depths;}};
+  return {
+    reset,draw,invalidateFrame(){previous=null;},
+    get depths(){return depth.depths;},
+    // A new layout resets depth. Arrivals still in flight have no stamp yet.
+    settledDepths(count,snow){
+      return count===occupied && cover===snow ? depth?.depths : null;
+    }
+  };
 }

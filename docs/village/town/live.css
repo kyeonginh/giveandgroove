@@ -16,8 +16,8 @@ h1{margin:0;font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.06em}button{ba
 #totals strong{font:600 4.3cqw/1.2 system-ui,sans-serif;color:#ffdb9e}
 #totals span{font-size:1.85cqw;line-height:1.4;color:#f2e4ce}
 .credit-logos{display:flex;align-items:center;justify-content:center;gap:3.6cqw;margin:4cqw auto 0}
-.credit-logos img{width:20cqw;height:auto}
-.credit-logos img[alt="Kiss & Ride"]{width:16cqw}
+.credit-logos img{width:18cqw;height:auto}
+.credit-logos img[alt="Kiss & Ride"]{width:14.4cqw}
 [hidden],#loading[hidden],#credits[hidden]{display:none}
 .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,44px);padding:22px 0;border-bottom:1px solid #3c4751}
 label{font-weight:650}output{font-size:.84rem;color:#ffd792;font-variant-numeric:tabular-nums}

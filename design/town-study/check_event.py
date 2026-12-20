@@ -212,6 +212,8 @@ def check_logo_order(root):
     expect(images.last).to_have_attribute("alt", "Give & Groove")
     left, right = images.first.bounding_box(), images.last.bounding_box()
     star = root.locator(".event-logos > span").bounding_box()
+    body = root.locator("body").bounding_box()
+    assert abs(star["x"] + star["width"]/2 - body["x"] - body["width"]/2) < 1
     assert left["x"] + left["width"] < star["x"]
     assert star["x"] + star["width"] < right["x"]
 
@@ -268,7 +270,18 @@ def check_preview(browser, base):
     station = page.locator(".station")
     expect(station).to_have_attribute("data-phase", "standby")
     expect(station.get_by_role("img", name="Kiss & Ride")).to_be_visible()
-    check_logo_order(station)
+    glass = station.locator(".window").bounding_box()
+    marks = station.locator(".station-logos img")
+    expect(marks).to_have_count(2)
+    expect(marks.first).to_have_attribute("alt", "Kiss & Ride")
+    expect(marks.last).to_have_attribute("alt", "Give & Groove")
+    left, right = marks.first.bounding_box(), marks.last.bounding_box()
+    inset = left["x"] - glass["x"]
+    assert 0 < inset < .05 * glass["width"]
+    assert abs(inset - (glass["x"] + glass["width"] - right["x"] - right["width"])) < 1
+    assert abs(left["y"] + left["height"]/2 - right["y"] - right["height"]/2) < 1
+    assert max(left["width"], right["width"]) < glass["width"] * .18
+    assert right["y"] < glass["y"] + glass["height"] * .05
     expect(lever).to_be_enabled()
     expect(page.locator("#power, #power-flag, #needle, .console-foot")).to_have_count(0)
     # Sample the garland above the ground glow, outside the animation overlay.

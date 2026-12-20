@@ -1,6 +1,6 @@
-/* The finer Give & Groove script needs more room than the bold Kiss & Ride. */
+/* Keep the star centred on the phone even with differently shaped wordmarks. */
 .event-logos {
-  display:grid;grid-template-columns:36% 6% 48%;gap:5%;align-items:center;
+  display:grid;grid-template-columns:42% 6% 42%;gap:5%;align-items:center;
   pointer-events:none;user-select:none;
 }
 body .event-logos img {
@@ -10,7 +10,7 @@ body .event-logos img {
 .event-logos img:last-child {filter:sepia(.25) drop-shadow(0 0 .45px #fff1d882)}
 .event-logos .partner-logo {opacity:.92}
 .event-logos span {
-  display:block;transform:translateX(20%);width:100%;aspect-ratio:1;background:#ffd78b;
+  display:block;width:100%;aspect-ratio:1;background:#ffd78b;
   clip-path:polygon(50% 0,56% 31%,64% 41%,100% 50%,64% 59%,56% 69%,
                     50% 100%,44% 69%,36% 59%,0 50%,36% 41%,44% 31%);
 }

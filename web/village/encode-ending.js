@@ -27,7 +27,7 @@ export async function encodeEnding(canvas,duration,render,progress,signal){
     let lastYield=performance.now();
     for(let i=0;i<frames;i++){
       signal.throwIfAborted();
-      render(i*1000/fps);
+      await render(i*1000/fps);
       await source.add(i/fps,1/fps);
       if(performance.now()-lastYield>50){
         progress(Math.floor(99*(i+1)/frames));

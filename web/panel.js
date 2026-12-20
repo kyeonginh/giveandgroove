@@ -4,8 +4,11 @@ export const panel=`<div class="station" inert>
     <canvas id="lookout" width="1500" height="1000" tabindex="-1" role="application"
       aria-label="Tap, swipe or use the arrow keys to make it snow while the lever rises."></canvas>
     <span class="swipe-hint" aria-hidden="true">Swipe to make it snow</span>
+    <div class="station-logos">
+      <img src="village/town/credits/kiss-and-ride.webp" alt="Kiss &amp; Ride">
+      <img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove">
+    </div>
   </div>
-  <img class="station-logo" src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove">
   <div class="lever-panel">
     <div class="ticks"></div>
     <div class="rail"></div>

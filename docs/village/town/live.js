@@ -1,9 +1,10 @@
-import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=3';
-import {fixedView} from './fixed-view.js?v=2';
+import {streetFilm} from './street-film.js?v=1';
+import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=4';
+import {fixedView} from './fixed-view.js?v=3';
 import {realtimeEnding} from './realtime-ending.js?v=1';
 import {snowEnd, strandLight, starLight} from './snow-timing.js';
 import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
-import {preparedEnding} from './prepared-ending.js?v=9';
+import {preparedEnding} from './prepared-ending.js?v=10';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
 import {residentWalks,drawResident} from './residents.js?v=6';
@@ -18,7 +19,7 @@ import {frontageReflections} from './reflections.js?v=5';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths,drawPathGlow} from './ending-roads.js?v=8';
-import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, drawRisingStar, filmDuration, titleAt} from './ending.js?v=33';
+import {drawGiftStar, drawSky, drawStarKindling, shadeVillage, endingShot, frameCamera, drawRisingStar, filmDuration, titleAt} from './ending.js?v=34';
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const giftFocus = byId('gift-focus');
@@ -121,6 +122,9 @@ function beginFilm(){
   if(!film){filmWalkStart=performance.now()+walkOffset;assembly=undefined;}
   film=true;
 }
+const street=streetFilm(preview && canvas.clientWidth<=960,()=>{
+  if(film && !playing && !prepared.busy){dirty=true;schedule();}
+});
 let scrubbing=false, resumeAfterScrub=false;
 function filmTime(t) {
   return Math.min(filmDuration,elapsed+(playing?Math.max(0,t-started):0));
@@ -137,6 +141,7 @@ function playerControls(ms) {
   if(byId('ending-time').textContent!==label) byId('ending-time').textContent=label;
 }
 function stopEnding() {
+  street.reset();
   if(film){
     const now=performance.now();
     walkOffset=filmWalkStart+filmTime(now)-now;
@@ -485,11 +490,15 @@ function sceneryPass(scene,depth,guests){
     }
   };
 }
-function prepareLayers(checkpoint){
+async function prepareLayers(checkpoint){
+  const lane=motion.matches?null:street.prepare();
   const depth=clamp(state.gifts/snowLimit),scene=settledFrames(depth);
   const {guests,sales}=state;
-  return buildLayers({town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint,
+  const layers=await buildLayers({town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint,
+    settledDepths:backdrop.settledDepths(guests,depth),
     ...sceneryPass(scene,depth,guests)});
+  await lane;
+  return layers;
 }
 
 // Compositor animations finish independently. Commit a prefix in plot order
@@ -529,6 +538,13 @@ function paint(t,ms=filmTime(t),capture=false) {
   if(layers && heldTitle && ms>=titleAt)return;
   if(layers)heldTitle=ms>=titleAt;
   const shot=endingShot(ms,town,motion.matches);
+  const lane=film && !shot.reduced && street.frame(ms,playing);
+  if(lane && shot.walk===1){
+    backdrop?.invalidateFrame();
+    showCredits(0);
+    ctx.drawImage(lane,0,0,W,H);
+    return;
+  }
   const depth=clamp(state.gifts/snowLimit);
   // Finale lighting does not change the recorded purchase or donation totals.
   const sales=film?state.sales+(purchaseLimit-state.sales)*shot.glow:salesAt(t);
@@ -646,6 +662,10 @@ function paint(t,ms=filmTime(t),capture=false) {
   for(const [p,age] of highlights)drawArrival(ctx,p,age,motion.matches);
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
   drawStarKindling(ctx,shot);
+  ctx.restore();
+  drawSky(ctx,shot,W,H);
+  ctx.save();
+  frameCamera(ctx,shot,W,H);
   drawRisingStar(ctx,studyStar(shot,starStudy),images['brass-topper']);
   ctx.restore();
   if(shot.snow){
@@ -654,13 +674,18 @@ function paint(t,ms=filmTime(t),capture=false) {
     else drawSnowLayers(ctx,seconds,shot.snow);
     if(finale.gold)drawGoldenSnow(ctx,seconds,shot.snow*finale.gold);
   }
+  if(lane && shot.walk){
+    ctx.save();ctx.globalAlpha=shot.walk;
+    ctx.drawImage(lane,0,0,W,H);
+    ctx.restore();
+  }
   if(shot.curtain){
     ctx.save();
     ctx.globalAlpha=shot.curtain;
     const dusk=ctx.createRadialGradient(W/2,H/2,100,W/2,H/2,W*.56);
-    dusk.addColorStop(0,'#061f1dfc');
-    dusk.addColorStop(.55,'#061f1dec');
-    dusk.addColorStop(1,'#061f1dac');
+    dusk.addColorStop(0,'#061f1dd9');
+    dusk.addColorStop(.55,'#061f1d9e');
+    dusk.addColorStop(1,'#061f1d50');
     ctx.fillStyle=dusk;ctx.fillRect(0,0,W,H);
     ctx.restore();
   }
@@ -843,9 +868,10 @@ const prepared=realtime?realtimeEnding({
 }):preparedEnding({
   stage,duration:filmDuration,filmWidth,
   snapshot:projection && !encoder?()=>wallScene:null,
-  key:()=>wallKey?JSON.stringify([version,location.search,motion.matches,wallKey]):JSON.stringify([version,location.search,motion.matches,'both',state.guests,state.sales,state.gifts]),
+  key:()=>JSON.stringify([version,'lane-1',location.search,motion.matches,
+    wallKey || [state.guests,state.sales,state.gifts]]),
   assets:async()=>{
-    await Promise.all([document.fonts.ready,...logos.map(logo=>logo.decode())]);
+    await Promise.all([motion.matches?null:street.prepare(),document.fonts.ready,...logos.map(logo=>logo.decode())]);
   },
   begin(still){
     stopEnding();paint(performance.now());compositeTown(still);
@@ -853,7 +879,8 @@ const prepared=realtime?realtimeEnding({
     beginFilm();showCredits(0);
     for(const id of ['play-ending','pause-ending','stop-ending','ending-seek'])byId(id).disabled=true;
   },
-  render(target,ms){
+  async render(target,ms){
+    if(!motion.matches)await street.seek(ms);
     // Reuse the still village beneath the closing title. Seeking in the
     // interactive player always renders the requested frame from scratch.
     if(ms===0 || !heldTitle){
@@ -897,12 +924,14 @@ byId('reset').onclick=()=>{
 };
 byId('play-ending').onclick=()=>{
   if(playing || !town) return;
-  if(elapsed>=filmDuration) elapsed=0;
+  if(elapsed>=filmDuration){elapsed=0;street.reset();}
+  if(!motion.matches)street.load();
   beginFilm();playing=true;started=performance.now();
   playerControls(elapsed);dirty=true;schedule();
 };
 byId('pause-ending').onclick=()=>{
   elapsed=filmTime(performance.now());playing=false;
+  street.pause();
   playerControls(elapsed);dirty=true;schedule();
 };
 byId('stop-ending').onclick=stopEnding;
@@ -1083,7 +1112,7 @@ async function start(){
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){
-    const {assignPlots,wallPlayer}=await import('./wall.js?v=6');
+    const {assignPlots,wallPlayer}=await import('./wall.js?v=7');
     let layoutKey;
     const player=wallPlayer((totals,picks,first,event,round,joins=[],closed=false)=>{
       const key=JSON.stringify([round,totals,picks]);

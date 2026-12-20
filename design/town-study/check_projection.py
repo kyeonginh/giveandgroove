@@ -13,6 +13,17 @@ def check(url):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script("localStorage.setItem('give-groove.closing-logos','kiss-and-ride')")
+        # Observe actual decoded video frames reaching the wall canvas.
+        page.add_init_script("""{
+          const draw=CanvasRenderingContext2D.prototype.drawImage;
+          CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+            if(image instanceof HTMLVideoElement && this.canvas.id==='town'){
+              window.walkVideo=image;
+              window.walkTime=image.currentTime;
+            }
+            return draw.call(this,image,...args);
+          };
+        }""")
         page.goto(url)
         title = 'Give & Groove - interaction wall'
         expect(page).to_have_title(title)
@@ -57,8 +68,11 @@ def check(url):
           const sequence=[0,3000,7000,10000,12000,13999,14500,15500,18000,21500,25000];
           const [start,dark,arrive,zoom,tree,ready,star,rise,snow,card,lastFrame]=sequence.map(t=>sample(t));
           if(start.shade || dark.shade<.4 || dark.lines || !arrive.lines ||
-             !(start.zoom===arrive.zoom && zoom.zoom>start.zoom && tree.zoom>zoom.zoom))
-            throw Error('Opening fade, street sweep and tree zoom out of order');
+             !(arrive.walk===1 && !zoom.walk && zoom.zoom>start.zoom && tree.zoom>zoom.zoom))
+            throw Error('Street walk and tree zoom out of order');
+          if(start.walk || dark.walk!==1 || !snow.lift || card.lift!==town.height ||
+             sequence.some(t=>sample(t,true).walk || sample(t,true).lift))
+            throw Error('Check the street camera, sky and reduced motion');
           if(tree.strand || ready.strand!==1 || ready.burst || !star.burst || star.flight ||
              !rise.flight || rise.starY>=star.starY || rise.snow || !snow.snow || snow.credits)
             throw Error('Check the tree, star and snowfall sequence');
@@ -175,13 +189,25 @@ def check(url):
             }""")
 
         seek_frame(0)
-        original=lit_pixels()
         seek_frame(3)
-        assert lit_pixels()<original*.65
+        page.wait_for_function("Math.abs(window.walkTime-2.35)<.05")
+        assert page.evaluate("walkVideo.paused && Math.abs(walkVideo.duration-8)<.05")
+        seek_frame(6)
+        page.wait_for_function("Math.abs(window.walkTime-5.35)<.05")
         seek_frame(14.5)
         assert lit_pixels()>500
         seek_frame(18)
-        assert lit_pixels()>original
+        # The upper half should now be dark sky with a bright rising star.
+        assert page.locator("#town").evaluate("""canvas => {
+          const c=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
+          const pixels=c.getImageData(0,0,w,Math.floor(h*.4)).data;
+          let sky=0, gold=0;
+          for(let i=0;i<pixels.length;i+=4){
+            if(pixels[i]<75)sky++;
+            if(pixels[i]>225 && pixels[i+1]>150 && pixels[i+2]<180)gold++;
+          }
+          return sky>pixels.length*.2 && gold>30;
+        }""")
         seek_frame(23)
         expect(page.locator('#totals strong')).to_have_text(['400','295','123'])
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
@@ -223,7 +249,7 @@ def check(url):
             assert page.locator('#totals strong').evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth)")
         assert not errors, errors
         browser.close()
-        print('Passed 1920×1080 aerial finale, light paths, snowfall and held totals')
+        print('Passed 1920×1080 street walk, star ascent, snowfall and held totals')
 
 
 if __name__ == '__main__':

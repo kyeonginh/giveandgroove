@@ -1,5 +1,5 @@
 /* Loaded only inside the Preview handset. */
-@import url('./logos.css?v=2');
+@import url('./logos.css?v=3');
 .entry-cue {
   display:flex;justify-content:center;align-items:center;gap:.35em;
   font:600 23px/1.3 var(--display);letter-spacing:.01em;
@@ -12,7 +12,7 @@
 #content:is([data-phase=start],[data-phase=rolling]) .cue-send,
 #content:not([data-phase=start],[data-phase=rolling]) .cue-spin {display:none}
 .reel main:has(#content:not([hidden])) .brand .event-logos img {width:100%}
-.reel .brand .event-logos {width:min(70vw,274px)}
+.reel .brand .event-logos {width:min(58vw,226px);margin-inline:auto}
 @media (prefers-reduced-motion:no-preference) {
   [data-phase=rolling] .cue-spin svg {animation:spin 1.05s linear infinite}
   [data-phase=ready] .cue-send svg {animation:point-up 1.6s ease-in-out infinite}

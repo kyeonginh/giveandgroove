@@ -24,7 +24,7 @@ function pairLogos(primary){
 function setupPhone(session,root){
   const style=root.createElement('link');
   style.rel='stylesheet';
-  style.href='preview/phone.css?v=3';
+  style.href='preview/phone.css?v=4';
   root.head.append(style);
   pairLogos(root.querySelector('.brand img'));
   // Reuse the exact arrows from the controls. Keep the detailed instructions
@@ -65,7 +65,6 @@ function setupStudio(){
   const station=setupStation({submit(){
     record('gifts','add',1,{localSnow:true});
   }});
-  pairLogos(document.querySelector('.station-logo'));
   const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){
@@ -185,7 +184,7 @@ function setupStudio(){
   };
   reset();
   document.querySelector('main').hidden=false;
-  display.src='village/town/?wall=1&preview=1&v=21';
+  display.src='village/town/?wall=1&preview=1&v=22';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=16',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{

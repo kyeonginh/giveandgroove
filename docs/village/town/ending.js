@@ -3,29 +3,32 @@ const part=(p,a,b)=>Math.max(0,Math.min(1,(p-a)/(b-a)));
 const smooth=p=>p*p*(3-2*p);
 const mix=(a,b,t)=>a+(b-a)*t;
 
-// One continuous aerial shot. All motion follows the playhead, including
-// when seeking backwards or generating the movie faster than real time.
+// The lane, the live plaza and the ascent share one clock, including seeks.
+export const walkStart=650, walkEnd=walkStart+8000;
 export function endingShot(ms,town,reduced){
   const cue=(start,end)=>smooth(part(ms,start,end));
+  const walk=reduced?0:cue(walkStart,walkStart+650)*(1-cue(walkEnd-950,walkEnd));
   const lines=cue(3000,3230)*(1-cue(7050,10100));
   const strand=part(ms,12000,13900);
   const starAge=(ms-14000)/1000;
   const burst=cue(14000,reduced?14700:14300);
-  const plazaLight=.46*cue(7000,12000)+.54*burst;
+  const plazaLight=.46*cue(5500,10600)+.54*burst;
   const shade=(reduced?.43:.58)*cue(0,3000)*(1-cue(15100,18500));
-  const flight=part(ms,14700,16000);
+  const flight=part(ms,14700,19800);
+  const lift=reduced?0:town.height*smooth(part(flight,.28,.96));
   const [sx,top]=town.star;
-  const starX=sx+(reduced?0:58*flight*flight);
-  const starY=top-11-(reduced?0:230*flight*flight);
-  const push=reduced?0:cue(7000,12000)*(1-cue(14500,19000));
+  const push=reduced?0:cue(5500,10600)*(1-cue(14500,19000));
   const zoom=1.22+1.12*push;
+  // Track the star while the town recedes, then release it beyond the frame.
+  const starX=sx+(reduced?0:190*flight**2);
+  const starY=top-11-(reduced?0:(lift+335*flight**4)/zoom);
   const focusX=mix(town.width/2,sx,push);
   const focusY=mix(town.height/2,(top+town.tree[1])/2-8,push);
   const glow=cue(15600,18600);
   const snow=(reduced?.25:1)*cue(16000,17400)*(1-cue(19500,21000));
   const curtain=cue(19600,20900);
   const credits=cue(20000,titleAt);
-  return {yaw:0,strand,plazaLight,seconds:ms/1000,lines,starAge,burst,shade,flight,
+  return {yaw:0,walk,lift,strand,plazaLight,seconds:ms/1000,lines,starAge,burst,shade,flight,
     credits,zoom,reduced,focusX,focusY,starX,starY,glow,snow,curtain};
 }
 
@@ -33,7 +36,70 @@ export function frameCamera(ctx,shot,w,h) {
   const {zoom,focusX,focusY}=shot;
   const dx=Math.max(w*(1-zoom),Math.min(0,w/2-focusX*zoom));
   const dy=Math.max(h*(1-zoom),Math.min(0,h/2-focusY*zoom));
-  ctx.transform(zoom,0,0,zoom,dx,dy);
+  ctx.transform(zoom,0,0,zoom,dx,dy+shot.lift);
+}
+
+// A seeded sky stays still while the camera follows the meteor.
+function paintWinterStars(ctx,w){
+  let seed=1125;
+  function random(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  function speck(x,y,r,alpha){
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle='#f7dfbd';
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  function bandX(y){
+    return w*.62+(y-285)*.49+53*Math.sin((y-285)/200);
+  }
+  ctx.save();
+  // Broken clouds of warm stardust spread away from the final meteor track.
+  for(let i=0;i<150;i++){
+    const y=random()*1024, x=bandX(y)+(random()+random()-1)*76;
+    const r=14+random()*48;
+    const dust=ctx.createRadialGradient(x,y,0,x,y,r);
+    dust.addColorStop(0,'rgba(197,158,121,.046)');dust.addColorStop(1,'rgba(197,158,121,0)');
+    ctx.fillStyle=dust;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  for(let i=0;i<2600;i++){
+    const y=random()*1090;
+    const x=i%4 ? bandX(y)+(random()+random()+random()-1.5)*(38+76*random()) : random()*w;
+    speck(x,y,.25+random()**3*1.1,.14+random()*.49);
+  }
+  ctx.restore();
+}
+let sky;
+function makeSky(w) {
+  const sheet = document.createElement('canvas');
+  sheet.width=w; sheet.height=1190;
+  const brush=sheet.getContext('2d');
+  const dusk=brush.createLinearGradient(0,0,0,sheet.height);
+  dusk.addColorStop(0,'#121117'); dusk.addColorStop(.55,'#1c191e');
+  dusk.addColorStop(.84,'#342b2c'); dusk.addColorStop(1,'#453a36');
+  brush.fillStyle=dusk; brush.fillRect(0,0,w,sheet.height);
+  paintWinterStars(brush,w);
+  // Feather the horizon over the baked forest, keeping the join fully opaque.
+  const edge=brush.createLinearGradient(0,1024,0,sheet.height);
+  edge.addColorStop(0,'#000'); edge.addColorStop(1,'transparent');
+  brush.globalCompositeOperation='destination-in';
+  brush.fillStyle=edge; brush.fillRect(0,0,w,sheet.height);
+  return sheet;
+}
+export function drawSky(ctx,shot,w,h){
+  if(!shot.flight)return;
+  sky??=makeSky(w);
+  ctx.save();
+  // Fade the horizon in before the camera opens up space above the roofs.
+  if(shot.reduced){
+    ctx.globalAlpha=smooth(part(shot.flight,.45,1));
+    ctx.drawImage(sky,0,h-1024);
+  }else{
+    ctx.globalAlpha=smooth(part(shot.flight,.12,.28));
+    ctx.drawImage(sky,0,shot.lift-1024);
+  }
+  ctx.restore();
 }
 
 // The finale and live donations use the same folded brass topper and warm glass halo.
@@ -51,8 +117,8 @@ export function drawRisingStar(ctx,shot,atlas){
   ctx.save();ctx.translate(starX,starY);
   ctx.globalAlpha=smooth(part(burst,0,.55))*(1-smooth(part(flight,.83,1)));
   if(flight){
-    ctx.save();ctx.rotate(.18);
-    const length=115*smooth(part(flight,0,.55));
+    ctx.save();ctx.rotate(.22);
+    const length=145*smooth(part(flight,0,.48));
     const trail=ctx.createLinearGradient(0,0,0,length);
     trail.addColorStop(0,'#fff3cf');trail.addColorStop(.3,'#f3ca8ea6');trail.addColorStop(1,'#dda66700');
     ctx.fillStyle=trail;ctx.beginPath();ctx.moveTo(-2,0);ctx.quadraticCurveTo(-1,length*.57,0,length);
