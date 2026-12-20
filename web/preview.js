@@ -18,13 +18,13 @@ function pairLogos(primary){
   logo.src='village/town/credits/kiss-and-ride.webp';
   logo.alt='Kiss & Ride';
   primary.replaceWith(pair);
-  pair.append(primary,star,logo);
+  pair.append(logo,star,primary);
 }
 
 function setupPhone(session,root){
   const style=root.createElement('link');
   style.rel='stylesheet';
-  style.href='preview/phone.css?v=2';
+  style.href='preview/phone.css?v=3';
   root.head.append(style);
   pairLogos(root.querySelector('.brand img'));
   // Reuse the exact arrows from the controls. Keep the detailed instructions
@@ -185,7 +185,7 @@ function setupStudio(){
   };
   reset();
   document.querySelector('main').hidden=false;
-  display.src='village/town/?wall=1&preview=1&v=20';
+  display.src='village/town/?wall=1&preview=1&v=21';
   // Browser history can restore a previous menu navigation inside the phone.
   const entryURL=new URL('enter/?preview=1&v=16',document.baseURI).href;
   phone.addEventListener('entry-ready',()=>{

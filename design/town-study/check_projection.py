@@ -188,7 +188,7 @@ def check(url):
         expect(page.locator("#ending-brand")).to_have_count(0)
         logos = page.locator(".credit-logos img:visible")
         expect(logos).to_have_count(2)
-        for logo,name in zip(logos.all(),["give-and-groove","kiss-and-ride"]):
+        for logo,name in zip(logos.all(),["kiss-and-ride","give-and-groove"]):
             logo.evaluate("img => img.decode()")
             assert logo.get_attribute("src") == "credits/" + name + ".webp"
             assert logo.bounding_box()["width"] > 200

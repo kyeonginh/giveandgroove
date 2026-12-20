@@ -1,16 +1,16 @@
 /* The finer Give & Groove script needs more room than the bold Kiss & Ride. */
 .event-logos {
-  display:grid;grid-template-columns:48% 6% 36%;gap:5%;align-items:center;
+  display:grid;grid-template-columns:36% 6% 48%;gap:5%;align-items:center;
   pointer-events:none;user-select:none;
 }
 body .event-logos img {
   display:block;width:100%;height:auto;
   filter:sepia(.25);
 }
-.event-logos img:first-child {filter:sepia(.25) drop-shadow(0 0 .45px #fff1d882)}
+.event-logos img:last-child {filter:sepia(.25) drop-shadow(0 0 .45px #fff1d882)}
 .event-logos .partner-logo {opacity:.92}
 .event-logos span {
-  display:block;transform:translateX(-20%);width:100%;aspect-ratio:1;background:#ffd78b;
+  display:block;transform:translateX(20%);width:100%;aspect-ratio:1;background:#ffd78b;
   clip-path:polygon(50% 0,56% 31%,64% 41%,100% 50%,64% 59%,56% 69%,
                     50% 100%,44% 69%,36% 59%,0 50%,36% 41%,44% 31%);
 }

@@ -1,12 +1,12 @@
-import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=2';
-import {fixedView} from './fixed-view.js?v=1';
+import {buildLayers,clipResident,duskPass,sparseSnow} from './ending-layers.js?v=3';
+import {fixedView} from './fixed-view.js?v=2';
 import {realtimeEnding} from './realtime-ending.js?v=1';
 import {snowEnd, strandLight, starLight} from './snow-timing.js';
 import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
 import {preparedEnding} from './prepared-ending.js?v=9';
 import {gatherTown} from './plaza-crowd.js';
 import {snowBanks,bankSize} from './bough-snow.js';
-import {residentWalks,drawResident} from './residents.js?v=5';
+import {residentWalks,drawResident} from './residents.js?v=6';
 import {studyCue,studyStar,drawStudyCue} from './star-cues.js?v=5';
 import {ornaments,bulbs,donationBulbs,bulbBoost} from './tree-trimmings.js?v=3';
 import {plazaPieces,drawPlazaPiece,treeBed,drawBedFaces} from './plaza.js?v=4';
@@ -14,7 +14,7 @@ import {snowCoverMask} from './snow-cover.js';
 import {endingRoute} from './ending-route.js?v=5';
 import {streetPlan, scatterAdmissions, lightLevel} from './town-plan.js?v=2';
 import {streetLights, buildingLights, glimmer} from './festival.js?v=4';
-import {frontageReflections} from './reflections.js?v=4';
+import {frontageReflections} from './reflections.js?v=5';
 import {pathLanterns} from './path-lanterns.js?v=3';
 import {villageHistory} from './history.js?v=3';
 import {drawEndingPaths,drawPathGlow} from './ending-roads.js?v=8';
@@ -22,7 +22,7 @@ import {drawGiftStar, drawStarKindling, shadeVillage, endingShot, frameCamera, d
 const byId = id => document.getElementById(id);
 const stage = byId('stage');
 const giftFocus = byId('gift-focus');
-const canvas = byId('town'), ctx = canvas.getContext('2d');
+const canvas = byId('town'), ctx = canvas.getContext('2d',{alpha:false});
 const weather = byId('weather').getContext('2d');
 const W = canvas.width, H = canvas.height;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -318,6 +318,24 @@ function drawTree(ctx,count,power,strand,yaw,giftGlow,giftAge) {
   }
   ctx.globalAlpha=1;
 }
+// In the live view the ornaments only change during a donation or
+// when more bulbs are earned. Rasterize them at native display density.
+let decorations;
+function steadyTree(ctx,count){
+  const m=ctx.getTransform();
+  if(!decorations || decorations.count!==count || decorations.scale!==m.a){
+    const [x,y,w,h]=treeRect;
+    const left=Math.floor(x*m.a+m.e),top=Math.floor(y*m.d+m.f);
+    const tile=decorations?.tile??document.createElement('canvas');
+    tile.width=Math.ceil(w*m.a)+1;tile.height=Math.ceil(h*m.d)+1;
+    const brush=tile.getContext('2d');
+    brush.setTransform(m.a,0,0,m.d,m.e-left,m.f-top);
+    drawTree(brush,count,.8,0,0,0,0);
+    decorations={tile,left,top,count,scale:m.a};
+  }
+  const {tile,left,top}=decorations;
+  ctx.save();ctx.resetTransform();ctx.drawImage(tile,left,top);ctx.restore();
+}
 // Composite the fixed-camera snow once per depth. Flurries, lighting and
 // falling buildings can then reuse the same backdrop and sprite atlas.
 const winterFrames={}, fullSnow={};
@@ -434,13 +452,13 @@ function plazaGlow(ctx,spill){
     ctx.restore();
   }
 }
-function groundPass(ctx,scene,depth,sales,settled,spill,shot){
+function groundPass(ctx,scene,depth,sales,settled,spill,shot,patch){
   ctx.save();
   ctx.drawImage(scene.ground,0,0,W,H);
   drawBedFaces(ctx,bed.floor,route,depth);
   plazaGlow(ctx,spill);
   pathLights.ground(ctx, sales);
-  drawReflections(ctx, sales, settled, depth);
+  drawReflections(ctx, sales, settled, depth, patch);
   ctx.save();
   ctx.clip(visibleStreet, "evenodd");
   pathLights.lanterns(ctx, sales);
@@ -456,7 +474,7 @@ function groundPass(ctx,scene,depth,sales,settled,spill,shot){
 
 function sceneryPass(scene,depth,guests){
   return {
-    ground:(brush,level)=>groundPass(brush,scene,depth,level,guests,0),
+    ground:(brush,level,patch)=>groundPass(brush,scene,depth,level,guests,0,null,patch),
     prop(brush,b,level,mask){
       if(b.kind==='stone')return drawBedFaces(brush,b.stone.faces,route,depth);
       if(b.kind==='plaza')return drawPlazaPiece(brush,b.piece,route,depth,level>0);
@@ -533,10 +551,11 @@ function paint(t,ms=filmTime(t),capture=false) {
   // Keep the original per-fixture light curve during a payment transition.
   const cached=backdrop && !film && !capture && sales===state.sales &&
     (motion.matches ? t>=highlightUntil : typeof flightLayer.animate==='function');
+  if(!cached)backdrop?.invalidateFrame();
   if(cached){
     const occupied=landedCount();
     const {ground,prop}=sceneryPass(settledScene,depth,occupied);
-    backdrop.draw(ctx,sorted,occupied,sales,depth,ground,prop);
+    backdrop.draw(ctx,sorted,occupied,sales,depth,ground,prop,residents);
     plazaGlow(ctx,spill);
   }else if(layers){
     layers.draw(ctx,shot,route,visibleStreet);
@@ -582,7 +601,8 @@ function paint(t,ms=filmTime(t),capture=false) {
         ctx.drawImage(treeUplight(count),...town.treeGlowOrigin);
         ctx.restore();
       }
-      drawTree(ctx,count,treePower,ignition,shot.yaw,giftGlow,t-burstStart);
+      if(cached && !giftGlow)steadyTree(ctx,count);
+      else drawTree(ctx,count,treePower,ignition,shot.yaw,giftGlow,t-burstStart);
       const gathered=film?route.paths.filter(p=>p.progress(ms)===1).length:0;
       if(gathered && shot.burst<1){
         const [x,y]=town.tree,r=(5+gathered*2)*(1-shot.burst);

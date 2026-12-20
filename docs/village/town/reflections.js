@@ -24,6 +24,7 @@ function windowSpill() {
   return stamp;
 }
 
+let spill;
 export function frontageReflections(town, festival, pavement) {
   const cells = new Map(town.roads.map(road => [String(road.cell), road.p]));
   const [ox, oy] = cells.get('0,0');
@@ -43,18 +44,27 @@ export function frontageReflections(town, festival, pavement) {
     sources.push({index, matrix, step: festival.buildings[index].step,
                   intensity: venue.includes('house') ? .68 : .96});
   });
-  const stamp = windowSpill();
+  const stamp = (spill ??= windowSpill());
   const layer = document.createElement('canvas');
   layer.width = town.width;
   layer.height = town.height;
   const brush = layer.getContext('2d');
   let lastSales, lastSettled;
-  return function draw(ctx, sales, settled, depth) {
+  return function draw(ctx, sales, settled, depth, patch) {
     if (!sales || !settled) return;
-    if (sales !== lastSales || settled !== lastSettled) {
+    if (patch || sales !== lastSales || settled !== lastSettled) {
+      if(patch){
+        // Include a border for the final bilinear resampling.
+        brush.save();brush.beginPath();
+        const {x,y,rx,ry}=patch;
+        brush.rect(Math.floor(x)-rx-6,Math.floor(y)-ry-6,2*rx+12,2*ry+12);
+        brush.clip();
+      }
       brush.clearRect(0, 0, layer.width, layer.height);
       for (const source of sources) {
         if (source.index >= settled || source.step >= sales+1) continue;
+        if(patch && (Math.abs(source.matrix[4]-patch.x)>patch.rx+90 ||
+          Math.abs(source.matrix[5]-patch.y)>patch.ry+50))continue;
         brush.setTransform(...source.matrix);
         brush.globalAlpha = source.intensity * lightLevel(sales,source.step);
         brush.drawImage(stamp, -1.3, -.15, 2.6, 1.8);
@@ -64,7 +74,8 @@ export function frontageReflections(town, festival, pavement) {
       brush.globalCompositeOperation = 'destination-in';
       brush.drawImage(pavement, 0, 0);
       brush.globalCompositeOperation = 'source-over';
-      lastSales = sales;
+      if(patch)brush.restore();
+      lastSales = patch?undefined:sales;
       lastSettled = settled;
     }
     ctx.save();

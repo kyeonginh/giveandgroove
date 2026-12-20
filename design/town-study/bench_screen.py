@@ -79,19 +79,18 @@ def check(browser, width, url):
             expect(page.locator("#totals strong").first).to_have_text(str(base+count))
             expect(page.locator("#flights > div")).to_have_count(0, timeout=25000)
             stats(f"{base} to {base+count} arrivals in 5s plus 2s settling (rAF)", frames)
-    if width == 1920:
-        # Freeze the walkers. The 15 incremental landings must match a fresh
-        # draw of the same plots, allowing for antialiasing on clipped edges.
-        changed = page.evaluate("""() => {
-          const t=performance.now();
-          const partial=snapshot(t,false);
-          const full=snapshot(t,true);
-          let changed=0;
-          for(let i=0;i<full.length;i++) if(Math.abs(full[i]-partial[i])>12) changed++;
-          return changed;
-        }""")
-        print("incremental vs rebuild, channels differing by >12", changed)
-        assert changed < 100, changed
+    # Compare the same poses, including an extra step to reveal trails left
+    # by a missed dirty rectangle. Allow antialiasing at clipped plot edges.
+    changed = page.evaluate("""() => {
+      const t=performance.now()+160;
+      const partial=snapshot(t,false);
+      const full=snapshot(t,true);
+      let changed=0;
+      for(let i=0;i<full.length;i++) if(Math.abs(full[i]-partial[i])>12) changed++;
+      return changed;
+    }""")
+    print("incremental vs rebuild, channels differing by >12", changed)
+    assert changed < 100, changed
     page.evaluate("update(400,true)")
     page.evaluate("wall.command('prepare')")
     start = monotonic()

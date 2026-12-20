@@ -205,6 +205,17 @@ def watch_star(canvas):
     }""")
 
 
+def check_logo_order(root):
+    images = root.locator(".event-logos img")
+    expect(images).to_have_count(2)
+    expect(images.first).to_have_attribute("alt", "Kiss & Ride")
+    expect(images.last).to_have_attribute("alt", "Give & Groove")
+    left, right = images.first.bounding_box(), images.last.bounding_box()
+    star = root.locator(".event-logos > span").bounding_box()
+    assert left["x"] + left["width"] < star["x"]
+    assert star["x"] + star["width"] < right["x"]
+
+
 def check_preview(browser, base):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors, external = [], []
@@ -230,6 +241,7 @@ def check_preview(browser, base):
     cue = phone.locator(".entry-cue:visible")
     expect(cue).to_have_text("Find your place.")
     expect(phone.get_by_role("img", name="Kiss & Ride")).to_be_visible()
+    check_logo_order(phone)
     expect(phone.locator("#send")).to_be_disabled()
     phone.locator("#spin").click()
     expect(phone.locator("#send")).to_be_enabled(timeout=15000)
@@ -256,6 +268,7 @@ def check_preview(browser, base):
     station = page.locator(".station")
     expect(station).to_have_attribute("data-phase", "standby")
     expect(station.get_by_role("img", name="Kiss & Ride")).to_be_visible()
+    check_logo_order(station)
     expect(lever).to_be_enabled()
     expect(page.locator("#power, #power-flag, #needle, .console-foot")).to_have_count(0)
     # Sample the garland above the ground glow, outside the animation overlay.

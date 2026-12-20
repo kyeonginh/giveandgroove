@@ -93,19 +93,23 @@ export function depthWriter(W,H){
 
 // Clip just the portion of the moving sprite hidden by a nearer shop or bench.
 export function clipResident(c,depths,x,y,W){
-  const left=Math.floor(x*2)-28,top=Math.floor(y*2)-68,d=y*4;
+  // The painted pixels of the 64px resident tiles occupy x=22..41,
+  // y=14..51. Include the foot shadow and a margin for bilinear filtering.
+  const left=Math.floor(x*2)-16,top=Math.floor(y*2)-48,d=y*4;
+  const width=32,height=56;
   let hidden=0,path;
-  for(let row=0;row<80;row++){
+  for(let row=0;row<height;row++){
     const offset=(row+top)*W*2+left;
-    for(let i=0;i<56;i++){
-      if(!(depths[offset+i]>d))continue;
-      if(!path){path=new Path2D();path.rect(left/2,top/2,28,40);}
-      const start=i;while(i<55 && depths[offset+i+1]>d)i++;
-      hidden+=i-start+1;
-      path.rect((left+start)/2,(row+top)/2,(i-start+1)/2,.5);
+    for(let i=0;i<width;){
+      if(!(depths[offset+i]>d)){i++;continue;}
+      const start=i;
+      while(i<width && depths[offset+i]>d)i++;
+      hidden+=i-start;
+      if(!path){path=new Path2D();path.rect(left/2,top/2,width/2,height/2);}
+      path.rect((left+start)/2,(top+row)/2,(i-start)/2,.5);
     }
   }
-  if(hidden===4480)return false;
+  if(hidden===width*height)return false;
   if(path)c.clip(path,'evenodd');
   return true;
 }

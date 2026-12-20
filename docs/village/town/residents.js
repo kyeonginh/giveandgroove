@@ -120,7 +120,10 @@ export function drawResident(ctx,sheet,r,warmSheet,warmth=0){
   const pose=r.swing<-.35?0:r.swing>.35?2:1;
   const size=36*r.scale/.32,[x,y]=r.p;
   ctx.fillStyle='#2b201d66';ctx.beginPath();ctx.ellipse(x,y,3.4,1.4,0,0,Math.PI*2);ctx.fill();
-  const rect=[(dir*3+pose)*64,(r.id%14)*64,64,64,x-size/2,y-size*.78-.3*Math.abs(r.swing),size,size];
+  // Crop only transparent padding, preserving the atlas pivot and sampling.
+  const u=size/64;
+  const rect=[(dir*3+pose)*64+20,(r.id%14)*64+12,24,42,
+    x-12*u,y-size*.78+12*u-.3*Math.abs(r.swing),24*u,42*u];
   ctx.drawImage(sheet,...rect);
   if(warmth>0){
     ctx.save();ctx.globalAlpha=warmth;ctx.drawImage(warmSheet,...rect);ctx.restore();
