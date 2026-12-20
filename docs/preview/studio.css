@@ -77,6 +77,9 @@
 }
 @media(max-height:540px) {.television:not(.large) {position:static}}
 
-.studio .station .partner-logo {
-  position:absolute;top:5.35%;left:22%;width:14cqw;opacity:.89;pointer-events:none;
+/* Center on the village window, excluding the lever. */
+.studio .station .event-logos {
+  position:absolute;top:5.5%;left:43.5%;transform:translateX(-50%);
+  width:36cqw;filter:drop-shadow(0 .24cqw .48cqw #000b);
 }
+.studio .station .station-logo {position:static;width:100%;opacity:1}

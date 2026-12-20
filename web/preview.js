@@ -7,20 +7,26 @@ import {fields,units,summarize} from './round.js';
 const el=id=>document.getElementById(id);
 const limits={guests:400,sales:300,gifts:150};
 
-function partnerLogo(root){
+function pairLogos(primary){
+  const root=primary.ownerDocument;
+  const pair=root.createElement('span');
+  pair.className='event-logos';
+  const star=root.createElement('span');
+  star.setAttribute('aria-hidden','true');
   const logo=root.createElement('img');
   logo.className='partner-logo';
   logo.src='village/town/credits/kiss-and-ride.webp';
   logo.alt='Kiss & Ride';
-  return logo;
+  primary.replaceWith(pair);
+  pair.append(primary,star,logo);
 }
 
 function setupPhone(session,root){
   const style=root.createElement('link');
   style.rel='stylesheet';
-  style.href='preview/phone.css?v=1';
+  style.href='preview/phone.css?v=2';
   root.head.append(style);
-  root.querySelector('.brand').append(partnerLogo(root));
+  pairLogos(root.querySelector('.brand img'));
   // Reuse the exact arrows from the controls. Keep the detailed instructions
   // and the receipt in the entry page's existing live region.
   const globe=root.querySelector('.globe-frame');
@@ -59,7 +65,7 @@ function setupStudio(){
   const station=setupStation({submit(){
     record('gifts','add',1,{localSnow:true});
   }});
-  document.querySelector('.station-logo').after(partnerLogo(document));
+  pairLogos(document.querySelector('.station-logo'));
   const session={
     phone,control:{round:'preview',gate:0,closed:false},summary:{entry:null},
     submit(pick){
