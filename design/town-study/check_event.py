@@ -264,7 +264,18 @@ def check_local_soundtrack(page):
     page.locator("#earlier").click()
     page.locator("#listen").click()
     expect(page.locator("#listen")).to_have_text("미리 듣기 정지")
+    expect(page.locator("#music-progress")).to_be_visible()
+    page.wait_for_function("document.querySelector('#music-progress progress').value > 0.25")
+    assert page.locator("#music-panel audio").evaluate(
+        "(a) => !a.paused && !a.muted && a.volume > 0 && Math.abs(a.duration - 25) < 0.01")
+    page.locator("#later").click()
+    expect(page.locator("#music-panel audio")).to_have_count(0)
+    expect(page.locator("#music-progress")).to_be_hidden()
+    page.locator("#earlier").click()
+    page.locator("#listen").click()
+    expect(page.locator("#music-progress")).to_be_visible()
     page.locator("#done").click()
+    expect(page.locator("#music-panel audio")).to_have_count(0)
     expect(page.locator("#music")).to_have_attribute("data-ready","true")
 
 

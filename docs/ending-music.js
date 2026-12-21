@@ -4,11 +4,23 @@ const seconds = filmDuration / 1000;
 const storageKey = 'gg:ending:when-christmas-comes:cue:v1';
 const defaultCue = 188.9; // Align the lift at 3:22.9 with the rising star.
 const stamp = n => Math.floor(n/60)+':'+(n%60).toFixed(1).padStart(4,'0');
+const level = 10**(-4.5/20);
 let context;
+
+// Keep the iOS audio session on the media output even with the ringer muted.
+function playbackSession(){
+  try{
+    if(navigator.audioSession && navigator.audioSession.type!=='playback'){
+      navigator.audioSession.type='playback';
+    }
+  }catch{}
+}
+
 
 // The remote Admin command is not a user gesture on the Screen computer.
 // Unlock on login, fullscreen or any other interaction within this tab.
 function unlock(){
+  playbackSession();
   context ??= new AudioContext();
   if(context.state !== 'running')return context.resume();
 }
@@ -35,6 +47,38 @@ async function decodeTrack(user){
   return decoded;
 }
 
+// Give the native player only the selected 25 seconds. Bake in the same fades
+// as the live transport, including on iOS where media.volume is read-only.
+function auditionClip(buffer,cue){
+  const rate=buffer.sampleRate;
+  const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+  const frames=Math.round(rate*seconds);
+  const start=Math.min(Math.round(cue*rate),buffer.length-frames);
+  const stride=channels.length*2;
+  const data=new ArrayBuffer(44+frames*stride);
+  const view=new DataView(data);
+  const tag=(pos,text)=>new Uint8Array(data,pos,text.length).set(new TextEncoder().encode(text));
+  tag(0,'RIFF');
+  view.setUint32(4,data.byteLength-8,true);
+  tag(8,'WAVEfmt ');
+  view.setUint32(16,16,true);
+  view.setUint16(20,1,true);
+  view.setUint16(22,channels.length,true);
+  view.setUint32(24,rate,true);
+  view.setUint32(28,rate*stride,true);
+  view.setUint16(32,stride,true);
+  view.setUint16(34,16,true);
+  tag(36,'data');
+  view.setUint32(40,data.byteLength-44,true);
+  for(let i=0,pos=44;i<frames;i++){
+    const gain=32767*level*Math.min(1,i/(rate*.55),(frames-i)/(rate*3));
+    for(let c=0;c<channels.length;c++,pos+=2){
+      view.setInt16(pos,Math.min(32767,Math.max(-32768,channels[c][start+i]*gain)),true);
+    }
+  }
+  return new Blob([data],{type:'audio/wav'});
+}
+
 export function setupMusic(user){
   const button = document.getElementById('music');
   const frame = document.querySelector('#wall, #display');
@@ -50,12 +94,17 @@ export function setupMusic(user){
       <input id="offset" type="range" min="0" max="260.2" step="0.1">
       <div><button id="earlier">−0.1초</button><button id="listen" disabled>25초 미리 듣기</button><button id="later">+0.1초</button></div>
     </div>
+    <div id="music-progress" hidden>
+      <progress aria-label="미리 듣기 진행 시간" value="0" max="25"></progress>
+      <span>0:00 / 0:25</span>
+    </div>
     <p id="music-notice" role="status"></p>
     <button class="primary" id="done">닫기</button>`;
   document.body.append(dialog);
   const get = selector => dialog.querySelector(selector);
   const offset = get('#offset'), notice = get('#music-notice'), listen = get('#listen');
-  let buffer, loading, current, revision = 0, filmCue = null;
+  const progress=get('#music-progress');
+  let audition, buffer, loading, current, revision = 0, filmCue = null;
   let saved = true, failed = false, disposed = false;
 
   function displayCue(){
@@ -69,6 +118,7 @@ export function setupMusic(user){
       !buffer ? '음악 준비 중' : ready ? '엔딩 음악' : '소리 켜기';
     button.title = 'When Christmas Comes  '+get('output').textContent;
     listen.disabled = !buffer && !failed;
+    if(audition)return;
     if(!current)listen.textContent = failed ? '다시 시도' : '25초 미리 듣기';
     notice.textContent = failed ? '음악을 불러오지 못했어요. 다시 시도해 주세요.' :
       !saved ? '이 브라우저에 저장할 수 없어 이번 탭에서만 적용돼요.' :
@@ -103,12 +153,55 @@ export function setupMusic(user){
   }
   function stop(){
     revision++;
+    if(audition){
+      const {audio,url,timer}=audition;
+      audition=null;
+      clearTimeout(timer);
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      audio.remove();
+      URL.revokeObjectURL(url);
+      progress.hidden=true;
+      displayCue();
+    }
     if(current){
       current.stop();
       current.disconnect();
       current=null;
     }
     listen.textContent=failed?'다시 시도':'25초 미리 듣기';
+  }
+  function auditionCue(){
+    stop();
+    playbackSession();
+    const audio=document.createElement('audio');
+    const url=URL.createObjectURL(auditionClip(buffer,+offset.value));
+    const active=audition={audio,url};
+    const error=()=>{
+      if(audition!==active)return;
+      stop();
+      notice.textContent='소리를 재생하지 못했어요. 브라우저의 소리 권한을 확인해 주세요.';
+    };
+    audio.onended=()=>{if(audition===active)stop();};
+    audio.onerror=error;
+    audio.ontimeupdate=()=>{
+      if(audition!==active || !audio.currentTime)return;
+      clearTimeout(active.timer);
+      get('progress').value=audio.currentTime;
+      get('#music-progress span').textContent='0:'+String(Math.floor(audio.currentTime)).padStart(2,'0')+' / 0:25';
+      progress.hidden=false;
+      listen.textContent='미리 듣기 정지';
+      notice.textContent='소리가 안 들리면 탭 음소거와 출력 장치를 확인해 주세요.';
+    };
+    dialog.append(audio);
+    audio.src=url;
+    audio.muted=false;
+    listen.textContent='재생 준비 중';
+    notice.textContent='';
+    active.timer=setTimeout(error,5000);
+    // Call play directly in the trusted click, before any asynchronous work.
+    audio.play().catch(error);
   }
   async function play(elapsed, cue){
     stop();
@@ -123,7 +216,6 @@ export function setupMusic(user){
       source.buffer=buffer;
       source.connect(gain).connect(context.destination);
       const now=context.currentTime, end=now+seconds-position;
-      const level=10**(-4.5/20);
       gain.gain.setValueAtTime(level*Math.min(1,position/.55,(seconds-position)/3),now);
       if(position<.55)gain.gain.linearRampToValueAtTime(level,now+.55-position);
       if(position<seconds-3)gain.gain.setValueAtTime(level,end-3);
@@ -135,7 +227,6 @@ export function setupMusic(user){
       };
       source.start(now,cue+position,seconds-position);
       current=source;
-      if(dialog.open)listen.textContent='미리 듣기 정지';
     }catch{
       if(ticket===revision){failed=true;displayCue();}
     }
@@ -144,7 +235,7 @@ export function setupMusic(user){
   offset.oninput=changeCue;
   get('#earlier').onclick=()=>{offset.stepDown();changeCue();};
   get('#later').onclick=()=>{offset.stepUp();changeCue();};
-  listen.onclick=()=>current ? stop() : !buffer ? prepare() : play(0,+offset.value);
+  listen.onclick=()=>audition ? stop() : !buffer ? prepare() : auditionCue();
   get('#done').onclick=()=>dialog.close();
   dialog.addEventListener('keydown',event=>event.stopPropagation());
   dialog.addEventListener('close',()=>{if(!button.disabled)stop();});

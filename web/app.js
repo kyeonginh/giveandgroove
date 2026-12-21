@@ -155,7 +155,7 @@ function subscribeGuest(user){
 function subscribe(user) {
   el('content').hidden=false;
   if(page==='screen'||page==='preview'){
-    import(link('ending-music.js?v=2')).then(module=>module.setupMusic(user))
+    import(link('ending-music.js?v=3')).then(module=>module.setupMusic(user))
       .catch(()=>{el('music').querySelector('span').textContent='음악 로딩 실패';});
   }
   if(page==='guide'){

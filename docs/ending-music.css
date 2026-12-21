@@ -27,3 +27,7 @@ body #music-panel button {
   .presentation-tools {gap:8px}
   #music-panel #cue button {padding:8px 6px;font-size:12px}
 }
+
+#music-panel #music-progress:not([hidden]) {display:flex;align-items:center;gap:14px;margin-top:16px}
+#music-progress progress {width:0;flex:1;height:6px;accent-color:#ffda93}
+#music-progress span {font-size:13px;font-variant-numeric:tabular-nums;color:#ffedc8}
