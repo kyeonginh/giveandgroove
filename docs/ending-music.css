@@ -5,26 +5,25 @@ body #music {
 }
 body #music[data-ready=true] {color:#ffdf9e;background:#ffd48515}
 body #music-panel {
-  width:min(380px,92vw);padding:24px;border:1px solid #ffffff26;box-shadow:0 22px 55px #0005;
+  width:min(400px,92vw);padding:24px;border:1px solid #ffffff26;box-shadow:0 22px 55px #0005;
   border-radius:22px;color:#fff1d6;background:#103a32;line-height:1.5;word-break:keep-all
 }
-#music-panel h2 {font-size:20px}
+#music-panel h2 {font-size:20px;margin:0;letter-spacing:-.02em}
 #music-panel p {color:#bdd3c9;margin:10px 0 18px;font-size:14px}
 #music-panel #music-notice:empty {display:none}
-#music-panel #music-notice {text-align:center}
+#music-panel #music-notice {text-align:center;font-size:13px;margin:14px 0 0}
 body #music-panel button {
   border:none;box-shadow:none;min-height:42px;background:#ffffff10;border-radius:16px;
   padding:10px 14px;font-weight:550;font-size:14px;color:#ffedc8;justify-content:center
 }
-#music-panel #choose-track {width:100%;overflow-wrap:anywhere;white-space:normal}
 #music-panel #cue {margin-top:20px}
 #music-panel label,#music-panel #cue div {display:flex;align-items:center;justify-content:space-between;gap:6px}
-#music-panel output {font-size:15px;font-weight:550;color:#ffedc8}
+#music-panel output {font-variant-numeric:tabular-nums;font-size:15px;font-weight:550;color:#ffedc8}
 #music-panel #offset {width:100%;padding:0;min-height:32px;accent-color:#ffda93;cursor:pointer;margin:4px 0 12px}
 #music-panel #done {margin-top:20px;background:#fff1d6;color:#103a32;width:100%}
 @media(max-width:540px){
   body #music {padding:6px;font-size:12px}
   #exit-hint {display:none}
   .presentation-tools {gap:8px}
-  #music-panel #cue div {flex-wrap:wrap}
+  #music-panel #cue button {padding:8px 6px;font-size:12px}
 }

@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import base64
 import io
 import wave
+import subprocess
 import hashlib
 import json
 import secrets
@@ -231,17 +232,36 @@ def check_logo_order(root):
     assert star["x"] + star["width"] < right["x"]
 
 
-def check_local_soundtrack(page):
+def mock_soundtrack(page):
     # Silent PCM exercises the actual decoder without publishing a song.
     sample = io.BytesIO()
     with wave.open(sample, "wb") as audio:
         audio.setparams((1, 2, 8000, 0, "NONE", ""))
         audio.writeframes(bytes(26 * 8000 * 2))
+    sealed = subprocess.check_output(["node", "-e", """
+        const {randomBytes,createCipheriv}=require('node:crypto');
+        const key=randomBytes(32), iv=randomBytes(12);
+        const cipher=createCipheriv('aes-256-gcm',key,iv);
+        const body=cipher.update(require('node:fs').readFileSync(0));
+        process.stdout.write(Buffer.concat([key,iv,body,cipher.final(),cipher.getAuthTag()]));
+    """], input=sample.getvalue())
+
+    def serve_key(route):
+        headers = route.request.headers
+        assert headers.get("authorization", "").startswith("Bearer ") and headers.get("x-session-uid")
+        route.fulfill(body=sealed[:32])
+    page.route("**/ending-music", serve_key)
+    page.route("**/ending-v1.bin", lambda route: route.fulfill(body=sealed[32:]))
+
+
+def check_local_soundtrack(page):
     page.locator("#music").click()
-    with page.expect_file_chooser() as chooser:
-        page.locator("#choose-track").click()
-    chooser.value.set_files({"name":"sample.wav", "mimeType":"audio/wav", "buffer":sample.getvalue()})
+    expect(page.locator("#music-panel input[type=file]")).to_have_count(0)
     expect(page.locator("#offset")).to_have_attribute("max","1")
+    page.locator("#offset").fill("0")
+    page.locator("#later").click()
+    expect(page.locator("#offset")).to_have_value("0.1")
+    page.locator("#earlier").click()
     page.locator("#listen").click()
     expect(page.locator("#listen")).to_have_text("미리 듣기 정지")
     page.locator("#done").click()
@@ -251,6 +271,7 @@ def check_local_soundtrack(page):
 def check_preview(browser, base, password):
     before = data("wall/live", "owner")
     page = browser.new_page(viewport={"width": 1280, "height": 800})
+    mock_soundtrack(page)
     errors, external = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("websocket", lambda socket: external.append(socket.url))
@@ -483,6 +504,8 @@ def check_preview(browser, base, password):
     page.reload()
     expect(page.locator("#guests-total")).to_have_text("0명")
     assert page.evaluate("localStorage.getItem('give-groove.pick.live')") == "untouched"
+    expect(page.locator("#offset")).to_have_attribute("max","1")
+    expect(page.locator("#offset")).to_have_value("0")
     external = [url for url in external if not url.startswith(("http://127.0.0.1:9099/", "http://127.0.0.1:9000/", "ws://127.0.0.1:9000/"))]
     assert not external and not errors, (external, errors)
     assert before == data("wall/live", "owner")

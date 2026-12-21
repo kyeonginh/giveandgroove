@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/webhooks/payments", "/guide-content"],
+  "include": ["/webhooks/payments", "/guide-content", "/ending-music"],
   "exclude": []
 }

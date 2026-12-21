@@ -93,8 +93,8 @@ export const guide = `
     </section>
     ${chapter('finale','25초 엔딩 송출')}
     <h3>음악 준비</h3>
-    <p>전체화면으로 전환하기 전, 송출 PC의 <b>Screen → 엔딩 음악 → 음원 파일 선택</b>에서 <i>When Christmas Comes</i> 원곡 MP3를 엽니다. 시작 지점이 <b>3:08.9</b>인지 확인하고 <b>25초 미리 듣기</b>로 행사장 스피커를 확인합니다.</p>
-    <p class="note">음원은 선택한 탭에서만 재생됩니다. Preview에서 연습했거나 Screen을 새로고침했다면 Screen에서 다시 선택합니다. 음원 없이도 영상은 재생됩니다.</p>
+    <p>Admin에서 <b>엔딩 재생</b>을 누르면 송출 PC의 Screen에서 <i>When Christmas Comes</i>가 영상과 함께 재생됩니다. 기본 구간은 <b>3:08.9부터 25초</b>입니다.</p>
+    <p class="note">송출 PC에서 <b>Screen → 엔딩 음악</b>을 열어 시작 지점을 조절하고 <b>25초 미리 듣기</b>로 출력을 확인하세요. 설정은 같은 브라우저의 Screen과 Preview에 자동 저장됩니다. 새로고침 후 ‘소리 켜기’가 보이면 전체화면 버튼을 한 번 누르세요.</p>
     <h3>Admin에서 진행</h3>
     <ol>
       <li>마지막 결제와 기부까지 들어왔는지 확인하고 Admin에서 <b>집계 마감</b>을 누릅니다. 입장과 모든 수치 입력이 잠깁니다.</li>
