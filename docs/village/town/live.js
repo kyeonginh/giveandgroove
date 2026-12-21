@@ -129,7 +129,16 @@ let scrubbing=false, resumeAfterScrub=false;
 function filmTime(t) {
   return Math.min(filmDuration,elapsed+(playing?Math.max(0,t-started):0));
 }
+// Only signal transport changes. The audio graph belongs to the local
+// Screen/Preview tab, never the Firebase command sender.
+let lastPlayback = false, lastFilm = false;
 function playerControls(ms) {
+  if(realtime && (lastPlayback!==playing || lastFilm!==film)){
+    lastPlayback=playing;lastFilm=film;
+    window.frameElement?.dispatchEvent(new CustomEvent('ending-transport',{
+      detail:{playing,watching:film,elapsed:ms/1000}
+    }));
+  }
   if(byId('play-ending').disabled!==playing)byId('play-ending').disabled=playing;
   byId('pause-ending').disabled=!playing;
   byId('stop-ending').disabled=!film;

@@ -2,6 +2,8 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import base64
+import io
+import wave
 import hashlib
 import json
 import secrets
@@ -229,6 +231,23 @@ def check_logo_order(root):
     assert star["x"] + star["width"] < right["x"]
 
 
+def check_local_soundtrack(page):
+    # Silent PCM exercises the actual decoder without publishing a song.
+    sample = io.BytesIO()
+    with wave.open(sample, "wb") as audio:
+        audio.setparams((1, 2, 8000, 0, "NONE", ""))
+        audio.writeframes(bytes(26 * 8000 * 2))
+    page.locator("#music").click()
+    with page.expect_file_chooser() as chooser:
+        page.locator("#choose-track").click()
+    chooser.value.set_files({"name":"sample.wav", "mimeType":"audio/wav", "buffer":sample.getvalue()})
+    expect(page.locator("#offset")).to_have_attribute("max","1")
+    page.locator("#listen").click()
+    expect(page.locator("#listen")).to_have_text("미리 듣기 정지")
+    page.locator("#done").click()
+    expect(page.locator("#music")).to_have_attribute("data-ready","true")
+
+
 def check_preview(browser, base, password):
     before = data("wall/live", "owner")
     page = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -444,16 +463,19 @@ def check_preview(browser, base, password):
     expect(page.locator("#notice")).to_contain_text("취소")
     expect(page.locator("#play")).to_be_disabled()
     expect(page.locator("#reset")).to_be_enabled()
+    check_local_soundtrack(page)
     page.locator("#prepare").click()
     expect(page.locator("#play")).to_be_enabled(timeout=20000)
     expect(page.locator("#time")).to_have_text("100%")
     page.locator("#play").click()
     expect(page.locator("#reset")).to_be_disabled()
+    expect(page.locator("#music")).to_be_disabled()
     expect(wall.locator("#stage")).to_contain_class("in-ending")
     expect(wall.locator("#prepared-video")).to_be_hidden()
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_text("다시 재생")
     page.locator("#stop").click()
+    expect(page.locator("#music")).to_be_enabled()
     expect(page.locator("#reset")).to_be_enabled()
     page.locator("#reset").click()
     expect(wall.locator("#guests-value")).to_have_text("0명")

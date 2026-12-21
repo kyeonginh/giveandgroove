@@ -16,6 +16,8 @@
 <script src="config.js"></script><script type="module" src="app.js?v=41"></script>
 <link rel="stylesheet" href="menu/page.css">
 <link rel="stylesheet" href="menu/access.css?v=1">
+<link rel="stylesheet" href="ending-music.css?v=1">
+<script type="module" src="ending-music.js?v=1"></script>
 </head>
 <body class="studio" data-page="preview">
 <main>
@@ -53,7 +55,11 @@
     <section class="television" aria-label="송출 화면">
       <iframe id="display" title="마을 스크린"></iframe>
       <div class="strip"><span id="notice" role="status">마을을 불러오고 있어요…</span>
-        <button id="expand" aria-label="스크린 확대" title="스크린 확대">
+        <button id="music" type="button" aria-haspopup="dialog" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 17V5l13-2v12M8 9l13-2"/><ellipse cx="5" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>
+      <span>엔딩 음악</span>
+    </button>
+    <button id="expand" aria-label="스크린 확대" title="스크린 확대">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/>
           </svg>
