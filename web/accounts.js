@@ -79,7 +79,7 @@ export function operatorLogin({auth,db,page,subscribe,fail,status}){
       if(attempt)remove(ref(db,attempt)).catch(()=>{});
       prompt();
       if(error.code==='PERMISSION_DENIED'||error.code==='permission-denied'){
-        status(english?'Check your device password.':'암호를 확인해 주세요.');
+        status(english?'Check your password.':'암호를 확인해 주세요.');
       }else fail(error,'로그인');
     }
   };

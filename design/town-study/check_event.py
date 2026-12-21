@@ -140,13 +140,13 @@ def check_access(browser, base, password):
     for route in ("screen/", "guide/", "preview/?device=ipad"):
         page.goto(base+route)
         expect(page.locator("#login")).to_be_visible()
-        expect(page.locator("#password")).to_have_attribute("placeholder","관리자 암호")
+        expect(page.locator("#password")).to_have_attribute("placeholder","Admin password")
         unlock(page,password+"-device")
         expect(page.locator("#status")).to_contain_text("암호", timeout=10000)
         expect(page.locator("#content")).to_be_hidden()
     assert page.locator("#phone").get_attribute("src") is None
     page.goto(base+"donate/")
-    expect(page.locator("#password")).to_have_attribute("placeholder","Device password")
+    expect(page.locator("#password")).to_have_attribute("placeholder","Admin password")
     unlock(page,password)
     expect(page.locator("#status")).to_contain_text("password", timeout=10000)
     expect(page.locator("#content")).to_be_hidden()
