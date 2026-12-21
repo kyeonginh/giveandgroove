@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>Guide - Give &amp; Groove</title>
+<link rel="icon" type="image/png" sizes="32x32" href="menu/kr-32.png">
+<link rel="icon" type="image/svg+xml" href="menu/kr.svg">
+<link rel="apple-touch-icon" href="menu/kr-180.png">
+<link rel="stylesheet" href="event.css?v=6">
+<link rel="stylesheet" href="menu/design.css?v=2">
+<script src="config.js"></script><script type="module" src="app.js?v=39"></script>
+<link rel="stylesheet" href="menu/page.css">
+<link rel="stylesheet" href="guide/guide.css?v=1">
+<link rel="stylesheet" href="menu/access.css?v=1">
+</head>
+<body class="backstage" data-page="guide">
+<main>
+<header><a class="brand" href="./" aria-label="메인으로"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a><strong class="page-label" lang="en">Guide</strong><span id="connection">연결 중…</span><button id="logout" hidden>로그아웃</button><a class="back" href="./">메인</a></header>
+<p id="status" role="status"></p>
+<form id="login" hidden>
+  <i class="toy book" aria-hidden="true"></i>
+  <h1 lang="en">Guide</h1>
+  <div class="password-line">
+    <input id="password" type="password" required autocomplete="current-password" aria-label="관리자 암호" placeholder="관리자 암호">
+    <button class="primary" aria-label="열기" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </div>
+</form>
+<div id="content" hidden></div>
+</main>
+</body></html>

@@ -1,0 +1,102 @@
+body[data-page=guide] {--ink:#fff3d8;--mint:#99d6b9;--rule:#ffffff20;--copy:#d7e6db;word-break:keep-all;overflow-wrap:anywhere}
+body[data-page=guide].backstage:before {background:#052a24}
+body[data-page=guide] header {border:none}
+#content :is(button,a) {
+  color:inherit;box-shadow:none;background:none;border:none;padding:0;
+  min-height:0;border-radius:0;font-size:inherit;font-weight:inherit;
+}
+#content :is(a,button,summary):focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+.cover {position:relative;isolation:isolate;overflow:hidden;border-radius:24px;background:#06382e}
+.cover img {width:100%;display:block}
+.cover-text {
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+  padding:5%;background:linear-gradient(90deg,#00251fee,#00251fc7 24%,#00251f00 60%);
+}
+.cover-text span,.chapter {font-weight:650;font-size:13px;color:var(--gold);letter-spacing:.04em}
+.cover-text span {letter-spacing:.16em}
+.cover-text h1 {font-size:clamp(30px,4vw,52px);letter-spacing:-.055em;line-height:1.2;margin:12px 0 0}
+.manual {display:grid;grid-template-columns:210px minmax(0,1fr);gap:7%;padding:48px 4% 90px}
+aside {position:sticky;top:22px;align-self:start}
+aside nav {display:grid;padding:0;gap:4px}
+#content aside a {display:flex;align-items:center;gap:15px;color:#afcabb;border-radius:12px;padding:10px 14px;font-weight:550}
+aside a span {font-size:12px;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--mint)}
+#content aside a[aria-current=location],#content aside a:hover {background:#ffffff0e;color:var(--ink)}
+aside a[aria-current=location] span {color:var(--gold)}
+#content #print-guide {margin:22px 14px 0;padding-top:16px;border-top:1px solid var(--rule);font-size:14px;color:var(--mint)}
+article {color:var(--copy);line-height:1.75;min-width:0}
+article section {scroll-margin-top:28px}
+article section+section {border-top:1px solid var(--rule);padding-top:48px;margin-top:52px}
+article :is(h2,h3,b,summary) {color:var(--ink)}
+article h2 {font-size:clamp(25px,3vw,34px);letter-spacing:-.045em;margin:6px 0 22px;line-height:1.35}
+article h3 {font-size:20px;margin:20px 0 8px}
+article p+p {margin-top:14px}
+article .note,figcaption {font-size:14px;color:#a5c2b5;margin-top:12px}
+.progress-line {display:flex;gap:16px;align-items:center;color:var(--mint);font-size:14px;font-weight:600;margin-bottom:14px}
+#completed {font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.progress-line progress {flex:1;min-width:30px;width:0;height:6px;border:0;overflow:hidden;border-radius:5px;background:#ffffff14;appearance:none}
+.progress-line progress::-webkit-progress-bar {background:transparent}
+.progress-line progress::-webkit-progress-value {background:var(--mint)}
+.progress-line progress::-moz-progress-bar {background:var(--mint)}
+.checklist {border-radius:18px;background:#103a32;padding:4px 22px}
+.checklist label {display:flex;align-items:baseline;gap:14px;padding:13px 0;cursor:pointer}
+.checklist label+label {border-top:1px solid var(--rule)}
+#content .checklist input {
+  flex:none;align-self:start;width:21px;height:21px;min-height:0;margin:4px 0 0;padding:0;
+  appearance:auto;accent-color:var(--mint);cursor:pointer;
+}
+.checklist :checked+span {color:#98b6aa;text-decoration:line-through}
+.places {margin-top:22px;display:grid;grid-template-columns:auto 1fr;gap:22px 24px;align-items:baseline}
+#content .jump {color:var(--gold);font-weight:650;white-space:nowrap}
+#content .jump:hover {text-decoration:underline}
+article figure {margin:26px 0 0;text-align:center}
+article figure+p {margin-top:22px}
+article :is(img,video) {display:block;width:100%;border-radius:16px}
+article .admin-crop {aspect-ratio:2/1;object-fit:cover;object-position:top}
+article .print-only {display:none}
+article ol {margin:0;list-style:none;counter-reset:step;padding:0}
+article li {counter-increment:step;position:relative;padding-left:40px;margin:14px 0}
+article li:before {content:counter(step);position:absolute;left:0;top:1px;display:grid;place-items:center;
+  border-radius:50%;width:26px;height:26px;background:#194c40;color:var(--mint);font-size:14px;font-weight:650}
+.phone-example {margin-top:28px;display:grid;grid-template-columns:27% 1fr;align-items:center;gap:6%}
+.phone-example h3 {margin-top:0}
+details {border-top:1px solid var(--rule)}
+details summary {cursor:pointer;list-style:none;padding:17px 0;display:flex;justify-content:space-between;gap:12px;font-weight:550}
+summary::-webkit-details-marker {display:none}
+summary:after {content:'+';color:var(--mint)}
+details[open] summary:after {content:'−'}
+details p {padding:0 24px 20px 0}
+@media(max-width:850px) {
+  .manual {display:block;padding:0 0 58px}
+  aside {top:0;z-index:2;background:#052a24;padding:10px 0;border-bottom:1px solid var(--rule);margin-bottom:22px}
+  aside nav {display:flex;position:relative;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+  #content aside a {font-size:14px;padding:10px 12px;gap:6px}
+  #content #print-guide {display:none}
+  article section {scroll-margin-top:74px}
+  .cover-text span {font-size:11px}
+}
+@media(max-width:600px) {
+  .cover {border-radius:16px}
+  .cover-text {position:static;background:none;text-align:center;padding:22px 0 6px}
+  .cover-text h1 {margin-top:4px;font-size:26px}
+  .cover img {height:140px;object-fit:cover;mask-image:linear-gradient(transparent,#000 24%)}
+  .checklist {padding:3px 14px}
+  .checklist label {gap:10px;font-size:15px}
+  .places {display:block}
+  #content .jump {display:inline-block;margin:14px 0 4px}
+  .phone-example {grid-template-columns:1fr;gap:16px}
+  .phone-example img {width:150px;margin:auto}
+  article section+section {padding-top:30px;margin-top:36px}
+}
+@media print {
+  :root,body[data-page=guide] {background:white;color:black;--ink:black;--rule:#ccc;--mint:#254;--gold:#754;--copy:black}
+  body[data-page=guide]::before,body[data-page=guide] header,aside,.cover img,.progress-line,video,summary:after {display:none!important}
+  .manual {display:block;padding:0}
+  .cover,.cover-text,.checklist {position:static;background:none;padding:0}
+  article {font-size:11pt;line-height:1.5}
+  article .print-only {display:block}
+  article figure img {max-width:115mm;margin:auto}
+  article section+section {margin-top:20px;padding-top:20px}
+  article :is(figure,details,li,label,.phone-example) {break-inside:avoid}
+  article :is(.chapter,h2,h3) {break-after:avoid}
+  article .note,figcaption {color:#444}
+}

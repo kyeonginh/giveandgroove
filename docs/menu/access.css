@@ -1,0 +1,31 @@
+/* Keep the password prompt in the same place on every device. */
+body:has(#login:not([hidden]))::before {display:none}
+body:has(#login:not([hidden])) main {
+  display:grid;grid-template-rows:auto 1fr auto auto 1.3fr;
+  min-height:100svh;padding-bottom:0;
+}
+body:has(#login:not([hidden])) header {border:none;margin:0}
+body:has(#login:not([hidden])) header .page-label {display:none}
+body:has(#login:not([hidden])) .back {margin-left:auto}
+body:has(#login:not([hidden])) #status {grid-row:4;font-size:14px;margin:12px auto 0}
+body[data-page] #login {
+  grid-row:3;width:min(100%,310px);text-align:center;justify-self:center;
+  margin:18px 0;padding:0;display:grid;justify-items:center;gap:8px
+}
+body[data-page] #login .toy {width:64px;margin:0}
+body[data-page] #login h1 {margin:0 0 16px;font-size:24px;font-weight:620;letter-spacing:-.035em}
+#login .password-line {
+  display:flex;align-items:center;width:100%;padding:5px 6px;
+  border:1px solid #ffffff26;background:#ffffff0b;border-radius:40px;
+}
+#login .password-line:focus-within {border-color:#ffc887}
+body[data-page] #login input {
+  flex:1;min-width:0;margin:0;padding:8px 14px;background:transparent;color:#fff4dc;
+  box-shadow:none;border:0;outline:none;font-size:16px;border-radius:30px;
+}
+#login input::placeholder {color:#b3cfc3;opacity:1}
+body[data-page] #login button.primary {
+  display:grid;place-items:center;flex:none;padding:0;width:44px;height:44px;
+  border:0;border-radius:50%;background:#ffedc8;color:#07392e;box-shadow:none;
+}
+body[data-page] #login button.primary:hover {background:#ffcc89}

@@ -28,6 +28,7 @@
 .mixer {background-position:100% 0}
 .gift {background-position:0 100%}
 .wallet {background-position:50% 100%}
+.toy.book {background:url(guide.webp) center/90% no-repeat}
 .glasses {background-position:100% 100%}
 .console strong {
   position:relative;background:#fff1d6;color:#103b32;padding:6px 16px;border-radius:22px;
@@ -77,9 +78,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffda
 .backstage .panel,.backstage dialog {
   border:1px solid #b79763;background:var(--enamel);box-shadow:var(--shell);color:#fff5dc;border-radius:20px
 }
-.backstage #login {gap:16px;margin-top:clamp(28px,7vh,90px);padding:28px clamp(22px,6vw,36px)}
-.backstage #login h1 {text-align:center;margin:0}
-.backstage #login .toy {width:76px;margin:0 auto -7px}
 .backstage input:not([type=range]) {background:#082821;border-color:#507565;color:#fff4de}
 .backstage .row span,.backstage small,.backstage time,.backstage .step small,.backstage #film-status {color:#cddecf}
 .backstage #health{color:#a9edba}
@@ -94,9 +92,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffda
 }
 .backstage button:active{transform:translateY(2px);box-shadow:none}
 .backstage button:not(:disabled):hover,.backstage a:hover,.studio a:hover {filter:brightness(1.15)}
-.backstage #login label {font-weight:600;font-size:.95rem}
 .backstage .step b {background:#356557}
 .backstage .step.active b {background:var(--gold)}
 .backstage .back {padding:8px 15px;display:flex;gap:8px;align-items:center;font-size:14px}
 .back:before{content:'‹';font:22px/1 system-ui}
-@media(max-width:520px){.backstage header img{width:90px}.backstage header{min-height:72px}.backstage #login {margin-top:24px}.backstage .back{padding:8px}}
+@media(max-width:520px){.backstage header img{width:90px}.backstage header{min-height:72px}.backstage .back{padding:8px}}

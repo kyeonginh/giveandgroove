@@ -3,7 +3,7 @@ import {onValue, ref, set, update, serverTimestamp, remove} from 'firebase/datab
 
 const el=id=>document.getElementById(id);
 export function accessLevel(page){
-  return ['screen','gifts','preview'].includes(page)?'device':'admin';
+  return ['screen','gifts'].includes(page)?'device':'admin';
 }
 
 // The server compares a derived credential against a private value. No

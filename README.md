@@ -2,7 +2,7 @@
 
 ## 행사 운영
 
-`main`의 `docs/`가 배포 폴더입니다. [메인 화면](https://giveandgroove.pages.dev/)에서 Enter, Screen, Admin, Donate, Payment, Preview 중 하나를 선택합니다.
+`main`의 `docs/`가 배포 폴더입니다. [메인 화면](https://giveandgroove.pages.dev/)에서 Enter, Screen, Admin, Donate, Guide, Preview 중 하나를 선택합니다.
 
 - **Firebase** 프로젝트 이름은 `giveandgroove`, 웹 앱 닉네임은 `giveandgroove-web`입니다. 프로젝트 ID는 `interaction-tree`로 유지합니다. 로그인 계정과 집계는 기존 Authentication 및 Realtime Database를 사용합니다.
 - **Cloudflare Pages**에 연결할 때는 프로젝트 이름 `giveandgroove`, 브랜치 `main`, 프레임워크 `None`, 빌드 명령 `exit 0`, 출력 폴더 `docs`를 사용합니다. 배포 후 실제로 발급된 주소를 확인하세요.
@@ -27,7 +27,8 @@
 | `payment/` | 결제 수동 기록과 직전 입력 취소에 사용합니다. 자동 수신한 결제를 다시 입력하지 마세요. |
 | `screen/` | 마을만 표시합니다. 화면에는 최대 400채, 결제 300건까지 조명, 기부 150회까지 적설을 반영합니다. 실제 합계는 계속 집계합니다. 기부 151회부터도 레버를 내릴 때마다 트리 조명과 별이 켜지고 손가락 위치에 눈이 내립니다. 쌓인 눈의 높이와 상시 전구 수는 150회에서 유지됩니다. |
 | `admin/` | 입장, 결제, 기부 슬라이더와 증감, 직접 수정, 최근 기록, 송출 상태와 엔딩 제어를 제공합니다. 입장 수치를 0으로 수정하면 재입장이 열립니다. 전체 초기화는 새 회차를 시작하고 이전 회차를 보관합니다. |
-| `preview/` | 기기 암호로 열고 휴대폰 입장과 아이패드 기부, 마을 송출을 함께 체험합니다. 세 수치는 0부터 시작하며 새로고침하면 초기화됩니다. 엔딩 준비가 100% 완료되면 엔딩 재생을 누릅니다. Screen과 같은 방식으로 실시간 재생하며, 이 탭의 가상 집계를 바꾸면 다시 준비해야 합니다. |
+| [`guide/`](https://giveandgroove.pages.dev/guide/) | 관리자 암호로 운영 순서와 체크리스트를 엽니다. 체크는 현재 브라우저에만 저장됩니다. 본문은 Pages Function이 Firebase 관리자 세션을 확인한 후 제공합니다. |
+| `preview/` | 관리자 암호로 열고 휴대폰 입장과 아이패드 기부, 마을 송출을 함께 체험합니다. 세 수치는 0부터 시작하며 새로고침하면 초기화됩니다. 엔딩 준비가 100% 완료되면 엔딩 재생을 누릅니다. Screen과 같은 방식으로 실시간 재생하며, 이 탭의 가상 집계를 바꾸면 다시 준비해야 합니다. |
 | `village/town/` | 행사 데이터와 독립된 시뮬레이터입니다. |
 
 기록은 `wall/live/rounds/{회차}/events`에 누적합니다. 행사 전에 예상 동시 접속 수와 현장 공용 Wi-Fi의 IP당 익명 가입 한도를 확인합니다. 운영자 비밀번호와 서비스 계정 키는 저장소에 넣지 않습니다.
@@ -55,7 +56,7 @@ firebase emulators:exec --only auth,database --project demo-interaction-tree "PA
 
 ### 운영 화면 암호
 
-- Admin, Payment, Staff는 관리자 암호를 사용합니다. Screen, Donate, Preview는 기기 암호를 사용합니다. 관객은 가입이나 암호 입력 없이 QR로 입장합니다.
+- Admin, Guide, Preview, Payment, Staff는 관리자 암호를 사용합니다. Screen, Donate는 기기 암호를 사용합니다. 관객은 가입이나 암호 입력 없이 QR로 입장합니다.
 - 운영 세션은 탭에서 최대 12시간 유지됩니다. 암호를 교체해도 기존 세션은 남으므로 즉시 종료해야 한다면 Firebase 콘솔에서 해당 `sessions/<uid>`를 삭제합니다.
 - 설정값은 [앱의 변환 함수](web/accounts.js)와 같은 방식으로 만듭니다. 암호를 UTF-8로 인코딩한 후 `giveandgroove/2026/admin` 또는 `giveandgroove/2026/device`를 salt로 사용해 PBKDF2-HMAC-SHA256을 600,000회 적용하고 32바이트 결과를 표준 Base64로 인코딩합니다. 설정값은 암호와 동일하게 보호합니다.
 

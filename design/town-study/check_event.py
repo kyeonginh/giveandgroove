@@ -137,12 +137,14 @@ def check_access(browser, base, password):
     page.locator("#logout").click()
     expect(page.locator("#login")).to_be_visible()
     assert len(data("sessions","owner")) == len(sessions)-1
-    page.goto(base+"preview/?device=ipad")
-    expect(page.locator("#login")).to_be_visible()
-    expect(page.locator("#content")).to_be_hidden()
+    for route in ("guide/", "preview/?device=ipad"):
+        page.goto(base+route)
+        expect(page.locator("#login")).to_be_visible()
+        expect(page.locator("#password")).to_have_attribute("placeholder","관리자 암호")
+        unlock(page,password+"-device")
+        expect(page.locator("#status")).to_contain_text("암호", timeout=10000)
+        expect(page.locator("#content")).to_be_hidden()
     assert page.locator("#phone").get_attribute("src") is None
-    unlock(page,password)
-    expect(page.locator("#status")).to_contain_text("암호")
     page.context.close()
     print("Admin, device password separation, session restore, sign out and Preview gate passed")
 
@@ -153,7 +155,7 @@ def check_expired_links(browser, base):
     page.on("websocket", lambda socket: connections.append(socket.url))
     page.on("request", lambda request: connections.append(request.url)
             if request.resource_type in ("xhr", "fetch") else None)
-    for route in ("", "enter/", "preview/", "payment/", "join/", "admin/", "screen/", "staff/", "staff/payment/", "staff/donation/",
+    for route in ("", "enter/", "preview/", "guide/", "payment/", "join/", "admin/", "screen/", "staff/", "staff/payment/", "staff/donation/",
                   "donate/", "donate/?staff&", "join/?mode=live&"):
         url = base + route + ("" if "?" in route else "?") + "mode=rehearsal"
         page.goto(url)
@@ -225,12 +227,12 @@ def check_preview(browser, base, password):
     page.on("request", lambda request: external.append(request.url)
             if request.url.startswith("http") and not request.url.startswith(base) else None)
     page.goto(base)
-    expect(page.locator("nav a")).to_have_text(["enter", "screen", "admin", "donate", "payment", "preview"])
+    expect(page.locator("nav a")).to_have_text(["enter", "screen", "admin", "donate", "guide", "preview"])
     page.evaluate("localStorage.setItem('give-groove.pick.live','untouched')")
     page.get_by_role("link", name="preview").click()
     expect(page).to_have_url(base + "preview/")
     expect(page.locator("header .page-label")).to_have_text("Preview")
-    unlock(page,password+"-device")
+    unlock(page,password)
     phone = page.frame_locator("#phone")
     wall = page.frame_locator("#display")
     expect(wall.locator("#guests-value")).to_have_text("0명", timeout=20000)

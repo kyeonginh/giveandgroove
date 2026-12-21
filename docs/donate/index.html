@@ -8,21 +8,25 @@
 <link rel="icon" type="image/svg+xml" href="menu/kr.svg">
 <link rel="apple-touch-icon" href="menu/kr-180.png">
 <link rel="stylesheet" href="event.css?v=5">
-<link rel="stylesheet" href="menu/design.css">
-<script src="config.js"></script><script type="module" src="app.js?v=38"></script>
+<link rel="stylesheet" href="menu/design.css?v=2">
+<script src="config.js"></script><script type="module" src="app.js?v=39"></script>
 <link rel="stylesheet" href="menu/page.css">
 <link rel="stylesheet" href="preview/station.css?v=9">
 <link rel="stylesheet" href="donate/donate.css?v=2">
+<link rel="stylesheet" href="menu/access.css?v=1">
 </head>
 <body class="backstage" data-page="gifts">
 <main>
 <header><a class="brand" href="./" aria-label="Home"><img src="village/town/credits/give-and-groove.webp" alt="Give &amp; Groove"></a><strong class="page-label" lang="en">Donate</strong><span id="connection">Connecting…</span><button id="logout" hidden>Sign out</button><a class="back" href="./">Home</a></header>
 <p id="status" role="status"></p>
-<form id="login" class="panel narrow" hidden>
-<i class="toy gift" aria-hidden="true"></i>
-<h1>Donate</h1>
-<label>Device password<input id="password" type="password" required autocomplete="current-password"></label>
-<button class="primary">Unlock</button></form>
+<form id="login" hidden>
+  <i class="toy gift" aria-hidden="true"></i>
+  <h1 lang="en">Donate</h1>
+  <div class="password-line">
+    <input id="password" type="password" required autocomplete="current-password" aria-label="Device password" placeholder="Device password">
+    <button class="primary" aria-label="Unlock" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </div>
+</form>
 <section id="content" hidden>
 <div class="tablet">
   <div class="station-mount"></div>
