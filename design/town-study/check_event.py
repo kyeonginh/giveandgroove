@@ -137,7 +137,7 @@ def check_access(browser, base, password):
     page.locator("#logout").click()
     expect(page.locator("#login")).to_be_visible()
     assert len(data("sessions","owner")) == len(sessions)-1
-    for route in ("guide/", "preview/?device=ipad"):
+    for route in ("screen/", "guide/", "preview/?device=ipad"):
         page.goto(base+route)
         expect(page.locator("#login")).to_be_visible()
         expect(page.locator("#password")).to_have_attribute("placeholder","관리자 암호")
@@ -145,8 +145,19 @@ def check_access(browser, base, password):
         expect(page.locator("#status")).to_contain_text("암호", timeout=10000)
         expect(page.locator("#content")).to_be_hidden()
     assert page.locator("#phone").get_attribute("src") is None
+    page.goto(base+"donate/")
+    expect(page.locator("#password")).to_have_attribute("placeholder","Device password")
+    unlock(page,password)
+    expect(page.locator("#status")).to_contain_text("password", timeout=10000)
+    expect(page.locator("#content")).to_be_hidden()
+    unlock(page,password+"-device")
+    expect(page.locator("#content")).to_be_visible(timeout=15000)
+    for route in ("screen/", "admin/"):
+        page.goto(base+route)
+        expect(page.locator("#login")).to_be_visible()
+        expect(page.locator("#content")).to_be_hidden()
     page.context.close()
-    print("Admin, device password separation, session restore, sign out and Preview gate passed")
+    print("Only Donate accepts the device password. Screen, Admin, Guide and Preview gates passed")
 
 
 def check_expired_links(browser, base):
@@ -538,7 +549,7 @@ def check_pages(browser, base, password):
 
     admin = open_page("admin", "admin")
     admin.locator("#reset-event").click()
-    screen = open_page("screen", "device")
+    screen = open_page("screen", "admin")
     wall = screen.frame_locator("#wall")
     clerk = open_page("staff", "admin")
     donation = open_page("donate", "device")

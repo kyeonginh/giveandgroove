@@ -36,9 +36,9 @@ export async function startGuide(user) {
 
 function bindChecklist() {
   const items = [...document.querySelectorAll('.checklist input')];
-  const key = 'gg-guide-checks-v1';
+  const key = 'gg-guide-checks-v2';
   function localOnly() {
-    byId('local-note').textContent = '체크는 이 화면을 닫기 전까지만 유지돼요. 실제 조작은 각 화면에서 진행하세요.';
+    byId('local-note').textContent = '체크는 이 화면을 닫기 전까지만 유지됩니다. 실제 조작은 각 화면에서 진행합니다.';
   }
   function update(save) {
     const count = items.filter(item => item.checked).length;

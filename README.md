@@ -11,7 +11,7 @@
 
 1. Firebase Authentication에서 익명과 이메일/비밀번호 로그인을 켭니다. **Realtime Database → 규칙**에 [규칙 파일](database.rules.json)을 게시합니다. 기존에 별도 설정한 경로가 있으면 병합합니다. CLI에서는 `firebase deploy --only database --project interaction-tree`를 사용합니다. 사이트와 DB 규칙은 따로 배포합니다.
 2. 행사 전 Firebase Realtime Database의 비공개 경로 `accessKeys/admin`과 `accessKeys/device`에 서로 다른 암호로 만든 설정값을 문자열로 저장합니다. 암호 원문과 설정값을 공유 문서나 저장소에 넣지 마세요. 결제 수신 전용 계정은 유지합니다.
-3. [행사 관리](https://giveandgroove.pages.dev/admin/)에 관리자 암호를 입력하고 송출 화면에 기기 암호를 입력합니다. 송출 PC에서는 송출 탭을 별도 창으로 열어 전체 화면에 두고 절전 모드를 해제합니다. 관리자 창에서 약 2초마다 오는 상태 신호와 약 4초마다 갱신되는 미리보기를 확인합니다. 송출은 한 대를 기준으로 합니다.
+3. [행사 관리](https://giveandgroove.pages.dev/admin/)와 [송출 화면](https://giveandgroove.pages.dev/screen/)을 관리자 암호로 엽니다. PC 한 대로 운영할 때는 대형 디스플레이를 확장 모드로 연결하고 Screen을 대형 화면에 전체화면으로 표시합니다. Admin은 PC의 별도 창에 두고 절전 모드를 해제합니다. 관리자 창에서 약 2초마다 오는 상태 신호와 약 4초마다 갱신되는 미리보기를 확인합니다. 송출은 한 대를 기준으로 합니다.
 4. **입장 QR**을 저장해 안내문에 넣습니다. QR은 고정 주소 `enter/`으로 연결됩니다. **입장 시작**을 누르면 대기 중인 화면이 자동으로 열립니다. **입장 중지**는 결제와 기부에 영향을 주지 않습니다. 전체 초기화 또는 마감 해제 후에는 다시 입장 시작을 누르세요. 예전 리허설 주소는 만료되어 행사에 연결되지 않습니다. 리허설용 QR을 인쇄했다면 관리 화면에서 새로 저장해 교체하세요. 화면 체험은 [프리뷰](https://giveandgroove.pages.dev/preview/)에서, 로그인과 권한 테스트는 로컬 에뮬레이터에서 진행합니다. 기존 `join/`, `staff/donation/`, `staff/payment/`는 각각 새 행사 주소로 이동합니다.
 5. 행사 종료 시 **집계 마감 → 엔딩 준비 → 100% 완료 후 재생** 순서로 진행합니다. 마감하면 QR 입장과 모든 수치 입력이 잠깁니다. Screen은 마감한 마을 전경과 트리 확대 장면을 미리 그려 둡니다. 재생을 누르면 주민, 조명, 별과 눈이 실시간으로 움직입니다. 송출 해상도를 먼저 정하고 전체화면에서 준비하세요. 4K에서 끊기면 송출 기기 출력을 1080p로 낮추고 다시 준비하세요. 같은 탭에서 새로고침하면 마감한 집계가 일치할 때 다시 준비하며 재생은 직접 시작합니다. 마감을 해제하려면 준비 중에는 취소를, 재생 중에는 정지를 먼저 누릅니다. 집계 수정 후에는 다시 마감하고 엔딩을 준비합니다.
 
@@ -56,7 +56,7 @@ firebase emulators:exec --only auth,database --project demo-interaction-tree "PA
 
 ### 운영 화면 암호
 
-- Admin, Guide, Preview, Payment, Staff는 관리자 암호를 사용합니다. Screen, Donate는 기기 암호를 사용합니다. 관객은 가입이나 암호 입력 없이 QR로 입장합니다.
+- Screen, Admin, Guide, Preview, Payment, Staff는 관리자 암호를 사용합니다. 기부 체험용 iPad에서 여는 Donate만 기기 암호를 사용합니다. 관객은 가입이나 암호 입력 없이 QR로 입장합니다.
 - 운영 세션은 탭에서 최대 12시간 유지됩니다. 암호를 교체해도 기존 세션은 남으므로 즉시 종료해야 한다면 Firebase 콘솔에서 해당 `sessions/<uid>`를 삭제합니다.
 - 설정값은 [앱의 변환 함수](web/accounts.js)와 같은 방식으로 만듭니다. 암호를 UTF-8로 인코딩한 후 `giveandgroove/2026/admin` 또는 `giveandgroove/2026/device`를 salt로 사용해 PBKDF2-HMAC-SHA256을 600,000회 적용하고 32바이트 결과를 표준 Base64로 인코딩합니다. 설정값은 암호와 동일하게 보호합니다.
 

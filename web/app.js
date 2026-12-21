@@ -155,7 +155,7 @@ function subscribeGuest(user){
 function subscribe(user) {
   el('content').hidden=false;
   if(page==='guide'){
-    import(link('guide/guide.js?v=1')).then(module=>module.startGuide(user))
+    import(link('guide/guide.js?v=2')).then(module=>module.startGuide(user))
       .catch(error=>fail(error,'Guide 로딩'));
     return;
   }

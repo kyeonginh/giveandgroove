@@ -31,6 +31,14 @@ article h2 {font-size:clamp(25px,3vw,34px);letter-spacing:-.045em;margin:6px 0 2
 article h3 {font-size:20px;margin:20px 0 8px}
 article p+p {margin-top:14px}
 article .note,figcaption {font-size:14px;color:#a5c2b5;margin-top:12px}
+.equipment {width:100%;border-collapse:collapse;margin-bottom:20px;text-align:left}
+.equipment :is(th,td) {padding:13px 10px;border-bottom:1px solid var(--rule)}
+.equipment th {font-weight:600;color:var(--ink)}
+.equipment thead th {font-size:14px;color:var(--mint);padding-top:0}
+.equipment :is(th,td):first-child {padding-left:0}
+.equipment :is(th,td):nth-child(2) {white-space:nowrap;text-align:center;padding-inline:16px}
+.equipment :is(th,td):last-child {padding-right:0}
+.task-number {flex:none;white-space:nowrap;color:var(--mint);font-weight:650;font-size:13px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .progress-line {display:flex;gap:16px;align-items:center;color:var(--mint);font-size:14px;font-weight:600;margin-bottom:14px}
 #completed {font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
 .progress-line progress {flex:1;min-width:30px;width:0;height:6px;border:0;overflow:hidden;border-radius:5px;background:#ffffff14;appearance:none}
@@ -44,7 +52,7 @@ article .note,figcaption {font-size:14px;color:#a5c2b5;margin-top:12px}
   flex:none;align-self:start;width:21px;height:21px;min-height:0;margin:4px 0 0;padding:0;
   appearance:auto;accent-color:var(--mint);cursor:pointer;
 }
-.checklist :checked+span {color:#98b6aa;text-decoration:line-through}
+.checklist :checked~span:last-child {color:#98b6aa;text-decoration:line-through}
 .places {margin-top:22px;display:grid;grid-template-columns:auto 1fr;gap:22px 24px;align-items:baseline}
 #content .jump {color:var(--gold);font-weight:650;white-space:nowrap}
 #content .jump:hover {text-decoration:underline}
@@ -79,6 +87,9 @@ details p {padding:0 24px 20px 0}
   .cover-text {position:static;background:none;text-align:center;padding:22px 0 6px}
   .cover-text h1 {margin-top:4px;font-size:26px}
   .cover img {height:140px;object-fit:cover;mask-image:linear-gradient(transparent,#000 24%)}
+  .equipment {font-size:14px}
+  .equipment :is(th,td) {padding:12px 0}
+  .equipment :is(th,td):nth-child(2) {padding-inline:10px}
   .checklist {padding:3px 14px}
   .checklist label {gap:10px;font-size:15px}
   .places {display:block}
@@ -96,7 +107,7 @@ details p {padding:0 24px 20px 0}
   article .print-only {display:block}
   article figure img {max-width:115mm;margin:auto}
   article section+section {margin-top:20px;padding-top:20px}
-  article :is(figure,details,li,label,.phone-example) {break-inside:avoid}
+  article :is(figure,details,li,label,.phone-example,table) {break-inside:avoid}
   article :is(.chapter,h2,h3) {break-after:avoid}
   article .note,figcaption {color:#444}
 }

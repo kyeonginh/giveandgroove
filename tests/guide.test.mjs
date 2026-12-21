@@ -43,5 +43,12 @@ test('guide checks only the caller’s own Firebase session and does not cache t
   const {html}=await res.json();
   assert.match(html,/행사 운영 가이드/);
   assert.equal(html.match(/type="checkbox"/g).length,8);
+  const checklist = html.split('<div class="checklist">')[1].split('</div>')[0];
+  assert.deepEqual([...checklist.matchAll(/class="task-number">(\d+)</g)].map(m=>m[1]),
+    ['01','02','03','04','05','06','07','08']);
+  assert.doesNotMatch(checklist,/Preview/);
+  assert.match(checklist,/별도 창.*Admin/);
+  assert.match(html,/대형 디스플레이<\/b> &nbsp; 관리자 암호/);
+  assert.match(html,/기부용 iPad<\/b> &nbsp; 기기 암호/);
   assert.doesNotMatch(html,/test\.token/);
 });
