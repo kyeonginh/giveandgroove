@@ -51,7 +51,7 @@ export const guide = `
     <p class="note" id="local-note">체크는 이 브라우저에만 저장됩니다. 실제 조작은 각 화면에서 진행합니다.</p>
     </section>
     ${chapter('setup','화면별 사용법')}
-    <p>암호 입력란에는 모두 <b>Admin password</b>가 표시됩니다. Donate에는 기기 암호를, 나머지 운영 화면에는 관리자 암호를 입력합니다. 관객은 암호 없이 QR로 입장합니다.</p>
+    <p><b>Donate</b>만 기기 암호를 사용합니다. 나머지 운영 화면은 관리자 암호로 엽니다. 관객은 암호 없이 QR로 입장합니다.</p>
     <div class="places">
       ${link('screen/','Screen')}<div><b>대형 디스플레이</b> &nbsp; 관리자 암호<br>마을 아래 전체화면을 선택합니다. 종료할 때는 Esc를 누릅니다. 송출 창은 항상 맨 앞에 둡니다.</div>
       ${link('admin/','Admin')}<div><b>PC의 별도 창</b> &nbsp; 관리자 암호<br>송출 상태를 확인하고 입장, 집계, 엔딩을 관리합니다.</div>
