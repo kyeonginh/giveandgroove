@@ -1,6 +1,7 @@
-import {filmDuration} from './village/town/ending.js?v=34';
+import {filmDuration} from './village/town/ending.js?v=35';
 
 const seconds = filmDuration / 1000;
+const listenLabel = seconds+'초 미리 듣기';
 const storageKey = 'gg:ending:when-christmas-comes:cue:v1';
 const defaultCue = 188.9; // Align the lift at 3:22.9 with the rising star.
 const stamp = n => Math.floor(n/60)+':'+(n%60).toFixed(1).padStart(4,'0');
@@ -47,7 +48,7 @@ async function decodeTrack(user){
   return decoded;
 }
 
-// Give the native player only the selected 25 seconds. Bake in the same fades
+// Give the native player only the selected interval. Bake in the same fades
 // as the live transport, including on iOS where media.volume is read-only.
 function auditionClip(buffer,cue){
   const rate=buffer.sampleRate;
@@ -91,12 +92,12 @@ export function setupMusic(user){
     <p lang="en">Mariah Carey &amp; John Legend</p>
     <div id="cue">
       <label for="offset">시작 지점 <output for="offset"></output></label>
-      <input id="offset" type="range" min="0" max="260.2" step="0.1">
-      <div><button id="earlier">−0.1초</button><button id="listen" disabled>25초 미리 듣기</button><button id="later">+0.1초</button></div>
+      <input id="offset" type="range" min="0" max="${285.2-seconds}" step="0.1">
+      <div><button id="earlier">−0.1초</button><button id="listen" disabled>${listenLabel}</button><button id="later">+0.1초</button></div>
     </div>
     <div id="music-progress" hidden>
-      <progress aria-label="미리 듣기 진행 시간" value="0" max="25"></progress>
-      <span>0:00 / 0:25</span>
+      <progress aria-label="미리 듣기 진행 시간" value="0" max="${seconds}"></progress>
+      <span>0:00 / 0:${seconds}</span>
     </div>
     <p id="music-notice" role="status"></p>
     <button class="primary" id="done">닫기</button>`;
@@ -119,7 +120,7 @@ export function setupMusic(user){
     button.title = 'When Christmas Comes  '+get('output').textContent;
     listen.disabled = !buffer && !failed;
     if(audition)return;
-    if(!current)listen.textContent = failed ? '다시 시도' : '25초 미리 듣기';
+    if(!current)listen.textContent = failed ? '다시 시도' : listenLabel;
     notice.textContent = failed ? '음악을 불러오지 못했어요. 다시 시도해 주세요.' :
       !saved ? '이 브라우저에 저장할 수 없어 이번 탭에서만 적용돼요.' :
       !buffer ? '음악을 준비하고 있어요.' : '시작 지점은 이 브라우저에 자동 저장돼요.';
@@ -127,7 +128,7 @@ export function setupMusic(user){
   function readCue(){
     let value;
     try {value=localStorage.getItem(storageKey);}catch{saved=false;}
-    offset.value = value && Number.isFinite(+value) && +value>=0 && +value<=+offset.max ? value : defaultCue;
+    offset.value = value && Number.isFinite(+value) && +value>=0 ? Math.min(+value,+offset.max) : defaultCue;
     displayCue();
   }
   function changeCue(){
@@ -170,7 +171,7 @@ export function setupMusic(user){
       current.disconnect();
       current=null;
     }
-    listen.textContent=failed?'다시 시도':'25초 미리 듣기';
+    listen.textContent=failed?'다시 시도':listenLabel;
   }
   function auditionCue(){
     stop();
@@ -189,7 +190,7 @@ export function setupMusic(user){
       if(audition!==active || !audio.currentTime)return;
       clearTimeout(active.timer);
       get('progress').value=audio.currentTime;
-      get('#music-progress span').textContent='0:'+String(Math.floor(audio.currentTime)).padStart(2,'0')+' / 0:25';
+      get('#music-progress span').textContent='0:'+String(Math.floor(audio.currentTime)).padStart(2,'0')+' / 0:'+seconds;
       progress.hidden=false;
       listen.textContent='미리 듣기 정지';
       notice.textContent='소리가 안 들리면 탭 음소거와 출력 장치를 확인해 주세요.';

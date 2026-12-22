@@ -177,6 +177,10 @@ body.reel[data-page] {
   body.reel[data-page] {--art:min(112vw,56svh)}
 }
 
-.reel #entry-wait {margin:20px auto 0;max-width:270px}
+.reel main:has(#entry-wait:not([hidden])) .brand {display:none}
+.reel main:has(#entry-wait:not([hidden])) header {min-height:0;margin:0;padding:0}
+.reel #entry-wait {margin:0 auto;max-width:100%}
+.reel #entry-wait .welcome-brand {display:block;margin:0 auto clamp(12px,3svh,28px);width:min(86vw,48svh,360px);max-width:100%;padding:0;border:0;background:none}
+.reel #entry-wait img {display:block;width:100%;height:auto}
 .reel #entry-wait h1 {font:600 25px/1.25 var(--display);margin:0 0 8px;color:var(--gold)}
-.reel #entry-wait p {font-size:15px;color:#e2eddf}
+.reel #entry-wait p {max-width:270px;margin:0 auto;font-size:15px;color:#e2eddf;text-wrap:balance}

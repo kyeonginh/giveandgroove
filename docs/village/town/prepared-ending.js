@@ -24,7 +24,7 @@ export function drawCredits(ctx,credits){
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
   for(const el of credits.querySelectorAll('.greeting,#totals strong,#totals span,.credit-logos img:not([hidden])')){
     const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
-    ctx.globalAlpha=Number(credits.style.opacity);
+    ctx.globalAlpha=Number(credits.style.opacity)*Number(el.closest('.summary')?.style.opacity || 1);
     if(el instanceof HTMLImageElement){
       ctx.drawImage(el,(rect.x-bounds.x)*scale,(rect.y-bounds.y)*scale,rect.width*scale,rect.height*scale);
       continue;

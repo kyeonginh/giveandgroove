@@ -1,4 +1,4 @@
-import {depthWriter} from './ending-layers.js?v=4';
+import {depthWriter} from './ending-layers.js?v=5';
 
 // The live camera never moves. Keep one opaque surface at the actual output
 // resolution. The tree, residents, arrivals and weather remain independent.

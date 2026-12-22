@@ -1,4 +1,4 @@
-import {endingShot,frameCamera,shadeVillage} from './ending.js?v=34';
+import {endingShot,frameCamera,shadeVillage} from './ending.js?v=35';
 import {drawEndingPaths} from './ending-roads.js?v=8';
 
 function surface(width,height){
@@ -9,18 +9,22 @@ function surface(width,height){
 
 // Build each view at display density. The close view supplies the centre of
 // the zoom instead of stretching a crop from the wide view. No movie encoder.
-export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,prop,checkpoint,settledDepths}){
+export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,prop,checkpoint,settledDepths,settledPlaza}){
   const {width:W,height:H}=town;
   const width=canvas.width,height=canvas.height;
-  const wide=endingShot(0,town,false),near=endingShot(12000,town,false);
+  const opening=endingShot(0,town,false),near=endingShot(12000,town,false);
+  // Reserve the entire landscape for the pullback, retaining the same pixel
+  // density as the opening crop. The close plate still covers the full display.
+  const wide={...opening,zoom:1};
+  const extra=Math.ceil(width*opening.zoom/16)*16;
   const objects=sorted.filter(b=>b.kind?b.kind!=='tree':b.index<guests);
   let done=0;
   const count=sales<limit?4:2;
   async function layer(shot,level){
-    const target=surface(width,height);
+    const target=shot===wide?surface(extra,extra*9/16):surface(width,height);
     const c=target.getContext('2d',{alpha:false});
     if(!c)throw Error('Canvas unavailable');
-    c.scale(width/W,height/H);
+    c.scale(target.width/W,target.height/H);
     frameCamera(c,shot,W,H);
     ground(c,level);
     for(const b of objects)prop(c,b,level,false);
@@ -44,22 +48,64 @@ export async function buildLayers({town,canvas,sorted,guests,sales,limit,ground,
     else prop(c,b,0,true);
   }
 
+  // The last walker reaches the plaza at 14.3s. From here both lighting
+  // endpoints contain the same people, ornaments and tree at their final poses.
+  // Retain the clean plates for seeking and the earlier walk.
+  async function assemble(plates,time,copy){
+    const result=[];
+    for(const {target,shot} of plates){
+      const image=copy?surface(target.width,target.height):target;
+      const c=image.getContext('2d',{alpha:false});
+      c.save();c.resetTransform();
+      if(copy)c.drawImage(target,0,0);
+      c.scale(image.width/W,image.height/H);
+      frameCamera(c,shot,W,H);
+      settledPlaza(c,depths,time);
+      c.restore();
+      result.push({target:image,shot});
+      await checkpoint(98);
+    }
+    return result;
+  }
+  const dark=settledPlaza && await assemble(base,14300,true);
+  const bright=settledPlaza && await assemble(lit??base,19300,!lit);
+
   function drawScenery(ctx,[far,close],shot){
-    const render=({target,shot:{focusX:x,focusY:y,zoom:z}})=>ctx.drawImage(target,x-W/(2*z),y-H/(2*z),W/z,H/z);
-    if(shot.zoom<close.shot.zoom)render(far);
-    if(shot.zoom>far.shot.zoom)render(close);
+    const {focusX:x,focusY:y,zoom:z}=close.shot;
+    // Never sample the wide texture under the opaque centre. Snap only the
+    // cutout inward to device pixels, keeping both image transforms continuous.
+    const left=x-W/(2*z),top=y-H/(2*z);
+    if(shot.zoom<z){
+      const m=ctx.getTransform();
+      const l=Math.ceil(left*m.a+m.e),r=Math.floor((left+W/z)*m.a+m.e);
+      const t=Math.ceil(top*m.d+m.f),b=Math.floor((top+H/z)*m.d+m.f);
+      ctx.save();ctx.resetTransform();ctx.beginPath();
+      ctx.rect(0,0,ctx.canvas.width,ctx.canvas.height);
+      ctx.rect(l,t,r-l,b-t);ctx.clip('evenodd');
+      ctx.setTransform(m);
+      ctx.drawImage(far.target,0,0,W,H);
+      ctx.restore();
+    }
+    ctx.drawImage(close.target,left,top,W/z,H/z);
   }
   return {
     width,depths,
     draw(ctx,shot,route,visibleStreet){
-      if(lit && shot.glow===1)drawScenery(ctx,lit,shot);
-      else{
-        drawScenery(ctx,base,shot);
-        if(lit && shot.glow){
+      const staticPlaza=dark && shot.seconds>=14.3;
+      if(staticPlaza){
+        if(shot.glow<1)drawScenery(ctx,dark,shot);
+        if(shot.glow){
           ctx.globalAlpha=shot.glow;
-          drawScenery(ctx,lit,shot);
+          drawScenery(ctx,bright,shot);
           ctx.globalAlpha=1;
         }
+        return true;
+      }
+      drawScenery(ctx,base,shot);
+      if(!dark && lit && shot.glow){
+        ctx.globalAlpha=shot.glow;
+        drawScenery(ctx,lit,shot);
+        ctx.globalAlpha=1;
       }
       if(!shot.lines)return;
       trail.clearRect(0,0,W,H);trail.save();
@@ -119,7 +165,7 @@ export function clipResident(c,depths,x,y,W){
   return true;
 }
 // Only the area around the tree needs the two masks. Elsewhere they are solid.
-let shadeTile;
+let shadeTile,exposure;
 export function duskPass(c,shot,shadeMask,outerMask){
   const {canvas}=c;
   shadeTile??=surface(410,336);
@@ -127,10 +173,22 @@ export function duskPass(c,shot,shadeMask,outerMask){
   const left=600,top=250,w=shadeTile.width,h=shadeTile.height;
   const m=c.getTransform(),x=Math.round(m.a*left+m.e),y=Math.round(m.d*top+m.f);
   const right=Math.round(m.a*(left+w)+m.e),bottom=Math.round(m.d*(top+h)+m.f);
+  // During the hold only people and bulbs change. Do not rescale the same
+  // twilight mask on every frame. Keep it at the exact output pixel density.
+  const hold=shot.seconds>=10.6 && shot.seconds<14;
+  if(hold && exposure?.width===canvas.width && exposure.zoom===shot.zoom){
+    c.save();c.resetTransform();c.drawImage(exposure.tile,0,0);c.restore();
+    return;
+  }
   const painter=shadeTile.getContext('2d');
   painter.setTransform(1,0,0,1,-left,-top);
   painter.clearRect(left,top,w,h);
   shadeVillage(painter,shot,shadeMask,outerMask);
+  const output=c;
+  if(hold){
+    exposure={width:canvas.width,zoom:shot.zoom,tile:surface(canvas.width,canvas.height)};
+    c=exposure.tile.getContext('2d');
+  }
   c.save();c.resetTransform();
   c.globalAlpha=shot.shade;c.fillStyle='#100d13';
   c.fillRect(0,0,canvas.width,y);
@@ -139,27 +197,47 @@ export function duskPass(c,shot,shadeMask,outerMask){
   c.fillRect(0,bottom,canvas.width,canvas.height-bottom);
   c.globalAlpha=1;c.drawImage(shadeTile,x,y,right-x,bottom-y);
   c.restore();
+  if(hold){
+    output.save();output.resetTransform();output.drawImage(exposure.tile,0,0);output.restore();
+  }
 }
-function flakeSprites(size,count,min,max,seed){
-  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  const sprite=surface(48,48);
-  const c=sprite.getContext('2d');
+
+// A fixed, finite bank of flakes above the roofs. Each flake falls relative
+// to the horizon and exits the shot exactly once as the camera climbs.
+function snowSprite(center,edge){
+  const sprite=surface(48,48),c=sprite.getContext('2d');
   const g=c.createRadialGradient(24,24,0,24,24,24);
-  g.addColorStop(0,'#fcfdffff');g.addColorStop(.43,'#f4f9ffd9');g.addColorStop(1,'#e1ecfb00');
+  g.addColorStop(0,center);g.addColorStop(.38,edge);g.addColorStop(1,'transparent');
   c.fillStyle=g;c.fillRect(0,0,48,48);
-  const points=Array.from({length:count},()=>[random()*size,random()*size,min+random()*(max-min),.55+.4*random()]);
-  return (ctx,dx,dy,alpha,W,H)=>{
-    for(const [x,y,r,opacity] of points){
-      ctx.globalAlpha=alpha*opacity;
-      for(let px=(x+dx+r)%size-r;px<W+r;px+=size){
-        for(let py=(y+dy+r)%size-r;py<H+r;py+=size)ctx.drawImage(sprite,px-r,py-r,r*2,r*2);
-      }
-    }
-  };
+  return sprite;
 }
-const flakes=[flakeSprites(568,240,.85,2.6,74),flakeSprites(668,160,2.3,5.6,310),flakeSprites(825,77,5.4,11.5,940)];
-export function sparseSnow(c,seconds,storm,W,H){
-  c.save();
-  for(let i=0;i<3;i++)flakes[i](c,seconds*[10,23,46][i]+Math.sin(seconds*.66+i)*[4,8,17][i],seconds*[37,84,163][i],storm*[.86,.96,.89][i],W,H);
-  c.restore();
+const white=snowSprite('#fffefa','#e7f1ffb0'),gold=snowSprite('#fff9d4','#ffdc96a6');
+function snowBank(){
+  let seed=740;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  return Array.from({length:810},(_,i)=>{
+    const near=random()**2;
+    return {
+      x:random(),y:random()*1.55-.55,phase:random()*2*Math.PI,
+      speed:45+82*near+random()*18,wind:8+near*14,
+      r:1.45+near*4.6,opacity:(.6+.37*random())*(1-.16*near),gold:i%9===0
+    };
+  });
+}
+const flakes=snowBank();
+
+export function drawEndingSnow(ctx,shot,W,H,extraGold){
+  const t=shot.reduced?0:shot.seconds-15.5;
+  ctx.save();
+  for(const f of flakes){
+    const localY=f.y*H+f.speed*t;
+    const y=localY+shot.lift;
+    // No respawn at the top of the sky, even for the bonus gold flakes.
+    if(localY<=-110 || y>=H+f.r || y<=-f.r || (f.gold && !extraGold))continue;
+    const x=f.x*W+f.wind*(Math.sin(f.phase+t*.95)+.35*t);
+    const density=Math.min(1,(localY+110)/240);
+    ctx.globalAlpha=shot.snow*f.opacity*density*(f.gold?extraGold:1);
+    ctx.drawImage(f.gold?gold:white,x-f.r,y-f.r,2*f.r,2*f.r);
+  }
+  ctx.restore();
 }

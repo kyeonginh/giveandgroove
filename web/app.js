@@ -155,7 +155,7 @@ function subscribeGuest(user){
 function subscribe(user) {
   el('content').hidden=false;
   if(page==='screen'||page==='preview'){
-    import(link('ending-music.js?v=3')).then(module=>module.setupMusic(user))
+    import(link('ending-music.js?v=4')).then(module=>module.setupMusic(user))
       .catch(()=>{el('music').querySelector('span').textContent='음악 로딩 실패';});
   }
   if(page==='guide'){
@@ -165,7 +165,7 @@ function subscribe(user) {
   }
   if(page==='preview'){
     // Only the access check uses Firebase. No live wall listeners in Preview.
-    import(link('preview.js?v=36')).catch(error=>fail(error,'Preview 로딩'));
+    import(link('preview.js?v=37')).catch(error=>fail(error,'Preview 로딩'));
     return;
   }
   if(page==='admin') setupAdmin();
@@ -550,7 +550,7 @@ function setupScreen(){
     receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1&v=71';
+  frame.src='village/town/?wall=1&v=72';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||

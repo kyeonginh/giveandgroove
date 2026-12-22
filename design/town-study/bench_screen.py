@@ -97,7 +97,7 @@ def check(browser, width, url):
     page.wait_for_function("wall.report().ready", timeout=30000)
     print("prepare seconds", round(monotonic()-start, 2))
     page.evaluate("wall.command('play')")
-    expect(page.locator("#ending-time")).to_have_text('0:25', timeout=35000)
+    expect(page.locator("#ending-time")).to_have_text('0:46', timeout=56000)
     expect(page.locator("#credits")).to_be_visible()
     expect(page.locator("#totals strong")).to_have_text(['400','301','152'])
     stats("finale paints before static credits", page.evaluate('window.paints'))

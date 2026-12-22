@@ -1,4 +1,4 @@
-import {walkStart,walkEnd} from './ending.js?v=34';
+import {walkStart,walkEnd} from './ending.js?v=35';
 
 // Only the eight-second camera move is baked. The same canvas remains the
 // source for projection, operator thumbnails, scrubbing and offline export.

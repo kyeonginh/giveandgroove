@@ -237,7 +237,7 @@ def mock_soundtrack(page):
     sample = io.BytesIO()
     with wave.open(sample, "wb") as audio:
         audio.setparams((1, 2, 8000, 0, "NONE", ""))
-        audio.writeframes(bytes(26 * 8000 * 2))
+        audio.writeframes(bytes(47 * 8000 * 2))
     sealed = subprocess.check_output(["node", "-e", """
         const {randomBytes,createCipheriv}=require('node:crypto');
         const key=randomBytes(32), iv=randomBytes(12);
@@ -267,7 +267,7 @@ def check_local_soundtrack(page):
     expect(page.locator("#music-progress")).to_be_visible()
     page.wait_for_function("document.querySelector('#music-progress progress').value > 0.25")
     assert page.locator("#music-panel audio").evaluate(
-        "(a) => !a.paused && !a.muted && a.volume > 0 && Math.abs(a.duration - 25) < 0.01")
+        "(a) => !a.paused && !a.muted && a.volume > 0 && Math.abs(a.duration - 46) < 0.01")
     page.locator("#later").click()
     expect(page.locator("#music-panel audio")).to_have_count(0)
     expect(page.locator("#music-progress")).to_be_hidden()

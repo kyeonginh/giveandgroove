@@ -63,9 +63,10 @@ def check(url):
           const {endingRoute} = await import('./ending-route.js');
           const route = endingRoute(town);
           const {drawEndingPaths}=await import('./ending-roads.js');
-          const {endingShot}=await import('./ending.js');
+          const {endingShot,frameCamera}=await import('./ending.js');
+          const {drawEndingSnow}=await import('./ending-layers.js');
           const sample=(ms,reduced=false)=>endingShot(ms,town,reduced);
-          const sequence=[0,3000,7000,10000,12000,13999,14500,15500,18000,21500,25000];
+          const sequence=[0,3000,7000,10000,12000,13999,14190,15400,20600,40500,46000];
           const [start,dark,arrive,zoom,tree,ready,star,rise,snow,card,lastFrame]=sequence.map(t=>sample(t));
           if(start.shade || dark.shade<.4 || dark.lines || !arrive.lines ||
              !(arrive.walk===1 && !zoom.walk && zoom.zoom>start.zoom && tree.zoom>zoom.zoom))
@@ -74,10 +75,41 @@ def check(url):
              sequence.some(t=>sample(t,true).walk || sample(t,true).lift))
             throw Error('Check the street camera, sky and reduced motion');
           if(tree.strand || ready.strand!==1 || ready.burst || !star.burst || star.flight ||
-             !rise.flight || rise.starY>=star.starY || rise.snow || !snow.snow || snow.credits)
+             !rise.flight || rise.snow || !snow.snow || snow.credits)
             throw Error('Check the tree, star and snowfall sequence');
-          if(card.credits!==1 || lastFrame.credits!==1 || lastFrame.snow || lastFrame.zoom!==start.zoom)
+          if(card.credits!==1 || lastFrame.credits!==1 || lastFrame.snow || lastFrame.zoom!==1)
             throw Error('End card must hold');
+          // The town recedes all the way past the horizon, even while the
+          // last rows of rooftops cross the lower edge of the display.
+          for(let t=14400;t<=23000;t+=100){
+            if(sample(t).zoom>=sample(t-100).zoom || sample(t).zoom<1)
+              throw Error('Camera stopped retreating above the village');
+          }
+          // Track each sprite by radius (seeded, unique) on both sides of the
+          // donation threshold. Camera movement must never overtake a flake.
+          for(const gold of [0,1]){
+            const seen=new Map();
+            let starY=Infinity;
+            const ctx={save(){},restore(){}};
+            for(let t=14200;t<=37800;t+=40){
+              const shot=sample(t);
+              frameCamera({transform(z,b,c,d,x,y){
+                const screenY=shot.starY*z+y;
+                if(screenY>=starY)throw Error('Star must climb continuously in screen coordinates');
+                starY=screenY;
+              }},shot,town.width,town.height);
+              if(!shot.snow)continue;
+              ctx.drawImage=(img,x,y,diameter)=>{
+                const localY=y+diameter/2-shot.lift;
+                if(localY<=seen.get(diameter))throw Error('Snow rose above the village');
+                seen.set(diameter,localY);
+              };
+              drawEndingSnow(ctx,shot,town.width,town.height,gold);
+            }
+            if(seen.size<100 || sample(23390).snow)throw Error('Snow must stay over the village');
+          }
+          if(sample(37400).credits || Math.abs(sample(37800).credits-.5)>.01 || sample(38200).summary || card.summary!==1)
+            throw Error('Thank You cue moved');
           if(sequence.some(t=>sample(t,true).zoom!==start.zoom))
             throw Error('Reduced motion must retain a fixed camera');
           const {bulbs,bulbBoost,donationBulbs}=await import('./tree-trimmings.js');
@@ -147,7 +179,7 @@ def check(url):
             .map(e=>e.name.split('/').pop())""")
         assert not figures, figures
         seek.press('End')
-        expect(page.locator('#ending-time')).to_have_text('0:25')
+        expect(page.locator('#ending-time')).to_have_text('0:46')
         seek.press('Home')
         expect(page.locator('#ending-time')).to_have_text('0:00')
         play.click()
@@ -196,7 +228,20 @@ def check(url):
         page.wait_for_function("Math.abs(window.walkTime-5.35)<.05")
         seek_frame(14.5)
         assert lit_pixels()>500
-        seek_frame(18)
+        seek_frame(21)
+        # The horizon must have distant warm windows between the blue ridges
+        # and the foreground treeline, above the brighter live village.
+        assert page.locator("#town").evaluate("""canvas => {
+          const ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
+          const pixels=ctx.getImageData(0,Math.floor(h*.4),w,Math.floor(h*.16)).data;
+          let lights=0, valley=0;
+          for(let i=0;i<pixels.length;i+=4){
+            if(pixels[i]>170 && pixels[i+1]>105 && pixels[i]>pixels[i+2]+45)lights++;
+            if(pixels[i+2]>pixels[i]+25)valley++;
+          }
+          return lights>30 && valley>pixels.length*.12;
+        }""")
+        seek_frame(24.5)
         # The upper half should now be dark sky with a bright rising star.
         assert page.locator("#town").evaluate("""canvas => {
           const c=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
@@ -208,7 +253,13 @@ def check(url):
           }
           return sky>pixels.length*.2 && gold>30;
         }""")
-        seek_frame(23)
+        seek_frame(31.5)
+        expect(page.locator('#credits')).to_be_hidden()
+        assert lit_pixels()>1200
+        seek_frame(38.3)
+        expect(page.locator('.summary')).to_have_css('opacity','0')
+        expect(page.locator('.greeting')).to_be_visible()
+        seek_frame(41)
         expect(page.locator('#totals strong')).to_have_text(['400','295','123'])
         expect(page.locator(".greeting")).to_have_text("Thank you, everyone")
         expect(page.locator("#ending-brand")).to_have_count(0)
@@ -219,7 +270,7 @@ def check(url):
             assert logo.get_attribute("src") == "credits/" + name + ".webp"
             assert logo.bounding_box()["width"] > 200
         settled=page.locator('.summary').bounding_box()
-        seek_frame(25)
+        seek_frame(46)
         assert page.locator('.summary').bounding_box()==settled
         assert settled['y']>0 and settled['y']+settled['height']<1080
         expect(page.locator('#credits')).to_have_css('opacity','1')
@@ -240,7 +291,7 @@ def check(url):
             expect(page.locator('#guests-value')).to_have_text(f'{min(400,guests)}명')
             expect(page.locator('#sales-value')).to_have_text(f'{min(300,sales)}건')
             expect(page.locator('#gifts-value')).to_have_text(f'{min(150,gifts)}회')
-            for second in (17.5,25):
+            for second in (17.5,46):
                 page.locator('#ending-seek').evaluate("""(s,t)=>{
                     s.value=t;s.dispatchEvent(new Event('input'));
                 }""",second)

@@ -1,4 +1,4 @@
-import {drawCredits} from './prepared-ending.js?v=10';
+import {drawCredits} from './prepared-ending.js?v=11';
 import {venues} from './admissions.js';
 
 const byId=id=>document.getElementById(id);
