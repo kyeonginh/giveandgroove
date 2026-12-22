@@ -31,3 +31,19 @@ body:has(#projection.expanded) {overflow:hidden}
   border:0;background:#092823db;box-shadow:none;border-radius:24px;font-size:14px
 }
 .expanded:not(.controls) #leave:not(:focus-visible) {opacity:0;pointer-events:none}
+
+.presentation-tools {justify-content:center;flex-wrap:wrap}
+.screen-settings,.screen-settings label {display:flex;align-items:center;gap:10px}
+.screen-settings label {color:#b6cfc3;font-size:13px;gap:7px;white-space:nowrap}
+.screen-settings select {
+  font:inherit;font-weight:550;color:#fff1d6;border:1px solid #ffffff24;border-radius:20px;
+  padding:7px 10px;background:#133a32;min-height:34px;cursor:pointer;color-scheme:dark
+}
+.screen-settings select:disabled {opacity:.6;cursor:default}
+.screen-settings select:focus-visible {outline:2px solid #ffdf9e;outline-offset:2px}
+@media(max-width:760px){
+  #projection:not(.expanded):not(:fullscreen) {width:min(100%,max(200px,calc((100svh - 210px)*16/9)))}
+  .presentation-tools {gap:10px}
+  .screen-settings {width:100%;justify-content:center;flex-wrap:wrap}
+  #exit-hint {display:none}
+}

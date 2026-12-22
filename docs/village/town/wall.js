@@ -28,7 +28,9 @@ export function wallPlayer(sync,ending){
   const brush=thumbnail.getContext('2d');
   const draw=source=>brush.drawImage(source,0,0,thumbnail.width,thumbnail.height);
   function preview(){
-    draw(byId('town'));draw(byId('weather'));
+    const clip=byId('screen-film');
+    if(clip && !clip.hidden && clip.readyState>=2)draw(clip);
+    else {draw(byId('town'));draw(byId('weather'));}
     const snow=byId('local-snow');
     if(snow&&!snow.hidden)draw(snow);
     if(ending?.report().watching)drawCredits(brush,byId('credits'));

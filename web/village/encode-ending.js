@@ -1,8 +1,9 @@
 /*! Includes Mediabunny 1.66.5, MPL-2.0. Source: https://www.npmjs.com/package/mediabunny/v/1.66.5. See mediabunny-LICENSE.txt. */
 import {BufferTarget, CanvasSource, Mp4OutputFormat, Output, WebMOutputFormat, canEncodeVideo} from 'mediabunny';
 
-export async function encodeEnding(canvas,duration,render,progress,signal){
-  const fps=24, bitrate=canvas.width>=3840?35_000_000:canvas.width>=1920?12_000_000:5_000_000;
+export async function encodeEnding(canvas,duration,render,progress,signal,fps=24){
+  const baseRate=canvas.width>=3840?65_000_000:canvas.width>=1920?12_000_000:5_000_000;
+  const bitrate=Math.round(baseRate*fps/24);
   const formats=[
     ['avc','video/mp4; codecs="avc1.42001f"',Mp4OutputFormat],
     ['vp8','video/webm; codecs="vp8"',WebMOutputFormat],
@@ -30,7 +31,7 @@ export async function encodeEnding(canvas,duration,render,progress,signal){
       await render(i*1000/fps);
       await source.add(i/fps,1/fps);
       if(performance.now()-lastYield>50){
-        progress(Math.floor(99*(i+1)/frames));
+        await progress(Math.floor(99*(i+1)/frames));
         await new Promise(resolve=>setTimeout(resolve,0));
         lastYield=performance.now();
       }

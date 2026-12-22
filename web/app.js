@@ -1,3 +1,4 @@
+import {screenSettings} from './screen-settings.js';
 import {initializeApp} from 'firebase/app';
 import {initializeAuth, signInAnonymously, connectAuthEmulator,
   browserSessionPersistence, browserLocalPersistence} from 'firebase/auth';
@@ -490,7 +491,7 @@ function setupAdmin(){
 function setupScreen(){
   const frame=el('wall');
   const id=push(path('display')).key;
-  let wall,receiveSnow,applied,previousRound,lastCommand,wasClosed,wakeLock,reportTimer;
+  let syncSettings,wall,receiveSnow,applied,previousRound,lastCommand,wasClosed,wakeLock,reportTimer;
   let nextPreview=0,reporting=false,hasPreview=false;
   async function keepAwake(){
     if(document.hidden || !navigator.wakeLock || (wakeLock && !wakeLock.released))return;
@@ -504,6 +505,7 @@ function setupScreen(){
     let interval=2000;
     try{
       const info=wall.report();
+      syncSettings?.();
       if(info.preparing || info.playing)interval=1000;
       if(performance.now()>=nextPreview){
         try{
@@ -547,10 +549,11 @@ function setupScreen(){
   frame.onload=async()=>{
     wall=await frame.contentWindow.villageWall;
     if(!wall)return;
+    syncSettings=screenSettings(wall,report);
     receiveSnow=snowReceiver(frame.contentDocument.getElementById('stage'),wall,{path,now});
     keepAwake();render();
   };
-  frame.src='village/town/?wall=1&v=72';
+  frame.src='village/town/?wall=1&v=73';
   onValue(path('command'),snapshot=>{
     const command=snapshot.val();
     if(!control?.closed || !command || !wall || !summary || command.id===lastCommand || command.device!==id ||

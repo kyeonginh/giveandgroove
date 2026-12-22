@@ -53,12 +53,12 @@ export const guide = `
     ${chapter('setup','화면별 사용법')}
     <p><b>Donate</b>만 기기 암호를 사용합니다. 나머지 운영 화면은 관리자 암호로 엽니다. 관객은 암호 없이 QR로 입장합니다.</p>
     <div class="places">
-      ${link('screen/','Screen')}<div><b>대형 디스플레이</b> &nbsp; 관리자 암호<br>마을 아래 전체화면을 선택합니다. 종료할 때는 Esc를 누릅니다. 송출 창은 항상 맨 앞에 둡니다.</div>
+      ${link('screen/','Screen')}<div><b>대형 디스플레이</b> &nbsp; 관리자 암호<br>마을 아래에서 화질과 준비 방식을 고른 뒤 전체화면을 선택합니다. 종료할 때는 Esc를 누릅니다. 송출 창은 항상 맨 앞에 둡니다.</div>
       ${link('admin/','Admin')}<div><b>PC의 별도 창</b> &nbsp; 관리자 암호<br>송출 상태를 확인하고 입장, 집계, 엔딩을 관리합니다.</div>
       ${link('donate/','Donate')}<div><b>기부용 iPad</b> &nbsp; 기기 암호<br>가로 모드에서 Expand를 눌러 확대합니다. 레버는 실제 기부 때만 내립니다.</div>
       ${link('preview/','Preview')}<div><b>연습용 화면</b> &nbsp; 관리자 암호<br>Enter와 Donate 탭에서 체험할 수 있습니다. 연습 기록은 실제 집계에 포함되지 않으며 새로고침하면 사라집니다.</div>
     </div>
-    <figure><img loading="lazy" src="guide/screen.webp" alt="마을 전경 아래 중앙에 전체화면 버튼이 있는 Screen"><figcaption>Screen에서 먼저 해상도와 전체화면을 설정하세요.</figcaption></figure>
+    <figure><img loading="lazy" src="guide/screen.webp" alt="마을 아래 화질과 준비 방식, 엔딩 음악, 전체화면을 고르는 Screen"><figcaption>화질과 준비 방식을 고른 다음 전체화면을 누르세요.</figcaption></figure>
     </section>
     ${chapter('entry','QR 입장 안내')}
     <ol>
@@ -92,6 +92,10 @@ export const guide = `
     <p class="note">건물은 400채, 결제 조명은 300건, 쌓인 눈은 기부 150회까지 표현됩니다. 그 뒤에도 실제 합계는 늘고 레버를 내릴 때마다 별과 눈이 나타납니다.</p>
     </section>
     ${chapter('finale','46초 엔딩 송출')}
+    <h3>Screen에서 화질과 준비 방식 선택</h3>
+    <p>전체화면을 열기 전에 화면 아래에서 설정합니다. <b>화질</b>은 자동, 1080p, 4K 중 고릅니다. 자동은 현재 창 크기와 디스플레이 배율을 따릅니다. 두 설정은 송출 PC의 브라우저에 저장됩니다.</p>
+    <p><b>실시간</b>은 마을 배경을 먼저 준비하고 재생 중에 움직임을 그립니다. <b>영상 전체</b>는 마감한 마을을 46초짜리 30fps 영상으로 미리 만듭니다. 4K 송출에는 영상 전체를 권장합니다. 준비 시간은 PC 성능에 따라 달라지므로 행사 전에 같은 PC로 리허설하고 마감 후 준비 시간을 확보하세요.</p>
+    <p>Admin에 표시되는 실제 준비 결과를 확인합니다. 영상 생성에 실패하면 같은 화질의 실시간 방식으로 전환됩니다. 설정을 바꾸면 Admin에서 다시 준비합니다. 준비 중에는 취소, 재생 중에는 정지 후 변경할 수 있습니다.</p>
     <h3>음악 준비</h3>
     <p>Admin에서 <b>엔딩 재생</b>을 누르면 송출 PC의 Screen에서 <i>When Christmas Comes</i>가 영상과 함께 재생됩니다. 기본 구간은 <b>3:08.9부터 46초</b>입니다.</p>
     <p class="note">송출 PC에서 <b>Screen → 엔딩 음악</b>을 열어 시작 지점을 조절하고 <b>46초 미리 듣기</b>로 출력을 확인하세요. 설정은 같은 브라우저의 Screen과 Preview에 자동 저장됩니다. 새로고침 후 ‘소리 켜기’가 보이면 전체화면 버튼을 한 번 누르세요.</p>
@@ -102,7 +106,7 @@ export const guide = `
       <li>진행률이 <b>100%</b>가 되면 행사 신호에 맞춰 <b>재생</b>을 누릅니다. Screen에서 음악과 영상이 함께 시작됩니다. 트리의 별이 떠오른 뒤 최종 집계가 표시되고 음악이 서서히 줄어듭니다.</li>
     </ol>
     <figure><img loading="lazy" src="guide/ending.webp" alt="집계 마감 완료 후 엔딩 준비와 재생 버튼 위치"></figure>
-    <p>감사 화면은 <b>정지</b>할 때까지 유지됩니다. 행사 종료 후 공용 기기에서 로그아웃합니다.</p>
+    <p>감사 화면은 <b>정지</b>할 때까지 유지됩니다. 영상 전체로 재생한 경우 브라우저가 지원하면 Admin의 엔딩 진행에 이번 재생에서 누락된 프레임 수가 표시됩니다. 행사 종료 후 공용 기기에서 로그아웃합니다.</p>
     </section>
     ${chapter('help','상황별 확인 사항')}
     <details><summary>로그인 실패</summary><p>Donate는 기기 암호로, Screen과 나머지 운영 화면은 관리자 암호로 엽니다. 인터넷 연결을 확인하고 새로고침한 뒤 다시 입력합니다.</p></details>
@@ -110,7 +114,7 @@ export const guide = `
     <details><summary>QR 스캔 후 대기 화면에서 멈춤</summary><p>Admin에서 입장 시작을 눌렀는지 확인합니다. 마감 해제나 전체 초기화 후에는 입장을 다시 엽니다. 만료된 링크라면 Admin에서 현재 QR을 다시 저장합니다.</p></details>
     <details><summary>손가락을 움직여도 눈이 내리지 않는 경우</summary><p>레버가 올라오는 동안만 눈을 내릴 수 있습니다. iPad에서 Donate를, PC에서 Screen을 열었는지 확인합니다. 두 기기의 인터넷 연결을 점검합니다.</p></details>
     <details><summary>결제 승인 후 집계 누락</summary><p>페이히어 셀러 연결과 승인 완료 여부, Admin의 집계 마감 여부를 확인합니다. 마감 중 결제는 마을에 기록되지 않습니다. 같은 카드를 다시 결제하지 마세요.</p></details>
-    <details><summary>엔딩 재생 지연 또는 집계 수정</summary><p>준비 중에는 준비 취소, 재생 중에는 정지를 누릅니다. 영상이 끊기면 PC 출력을 1080p로 낮춥니다. 수정이 필요하면 마감 해제 후 수치를 고치고 다시 마감합니다. 이후 엔딩 준비부터 다시 진행합니다.</p></details>
+    <details><summary>엔딩 재생 지연 또는 집계 수정</summary><p>준비 중에는 준비 취소, 재생 중에는 정지를 누릅니다. 실시간 재생이 끊기면 Screen에서 영상 전체를 선택하고 다시 준비합니다. 영상 재생도 끊길 때는 1080p로 다시 준비합니다. 수정이 필요하면 마감 해제 후 수치를 고치고 다시 마감합니다. 이후 엔딩 준비부터 다시 진행합니다.</p></details>
     </section>
   </article>
 </div>`;

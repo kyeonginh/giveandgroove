@@ -12,13 +12,16 @@ export function realtimeEnding({prepare,key,clock,play,pause,stop,duration}){
   }
   function invalidate(message){
     if(!job && !layers)return;
-    job=null;layers=null;
+    job?.abort();job=null;
     stop();
+    layers?.movie?.dispose();
+    layers=null;
     if(key())try{sessionStorage.removeItem(marker);}catch{}
     notify(0,message);
   }
   async function build(){
-    const id=job={};
+    const id=job=new AbortController();
+    layers?.movie?.dispose();
     layers=null;
     async function checkpoint(percent){
       if(job!==id)throw Error('Cancelled');
@@ -28,8 +31,8 @@ export function realtimeEnding({prepare,key,clock,play,pause,stop,duration}){
     }
     try{
       await checkpoint(0);
-      const next=await prepare(checkpoint);
-      if(job!==id)return;
+      const next=await prepare(checkpoint,id.signal);
+      if(job!==id){next.movie?.dispose();return;}
       job=null;layers=next;
       if(key())try{sessionStorage.setItem(marker,key());}catch{}
       stop();
@@ -54,9 +57,21 @@ export function realtimeEnding({prepare,key,clock,play,pause,stop,duration}){
   function report(){
     const {seconds,watching,playing}=clock();
     let status=info.textContent || '마을 전경';
+    if(layers && !watching){
+      const width=layers.movie?.video.videoWidth || layers.width;
+      const resolution=width===3840?'4K':width*9/16+'p';
+      const mode=layers.movie?'영상 전체 '+layers.movie.fps+'fps':
+        layers.fallback?'영상 생성 실패, 실시간':'실시간';
+      status=resolution+' '+mode+' 준비 완료';
+    }
     if(watching){
       const label=playing?'재생 중':seconds>=duration?'재생 완료':'일시정지';
       status=label+' '+seconds+' / '+duration+'초';
+      const movie=layers?.movie;
+      if(!playing && seconds>=duration && Number.isFinite(movie?.initialDrops)){
+        const dropped=movie.video.getVideoPlaybackQuality().droppedVideoFrames-movie.initialDrops;
+        if(dropped>=0)status+=' (프레임 누락 '+dropped+'장)';
+      }
     }
     return {ready:Boolean(layers),preparing:Boolean(job),watching,playing,status,progress};
   }

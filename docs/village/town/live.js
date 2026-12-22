@@ -1,7 +1,7 @@
 import {streetFilm} from './street-film.js?v=2';
 import {buildLayers,clipResident,duskPass,drawEndingSnow} from './ending-layers.js?v=5';
 import {fixedView} from './fixed-view.js?v=4';
-import {realtimeEnding} from './realtime-ending.js?v=1';
+import {realtimeEnding} from './realtime-ending.js?v=2';
 import {snowEnd, strandLight, starLight} from './snow-timing.js';
 import {launchDuration,settleDuration,arrivalDuration,arrivalHeight,impactProgress,drawArrival,animateArrival} from './arrival.js?v=4';
 import {preparedEnding} from './prepared-ending.js?v=11';
@@ -40,12 +40,15 @@ const backdrop=realtime?fixedView(canvas,W,H):null;
 const highRes=projection && !tablet && !preview;
 const filmWidth=highRes ? (query.has('uhd') ? 3840 : 1920) : 1280;
 let detail=false;
+let output={quality:'auto',preparation:'live'};
 const treeRect=[710,250,190,260];
 
 // Keep all camera, snow and lighting coordinates in the original 1600 x 900 world.
 function resizeProjection(){
   const pixels=Math.min(innerWidth,innerHeight*16/9)*devicePixelRatio;
-  const native=16*Math.round(pixels/16);
+  // A multiple of 32 keeps 16:9 video heights even for 4:2:0 encoders.
+  const step=output.preparation==='movie'?32:16;
+  const native=output.quality==='4k'?3840:output.quality==='1080p'?1920:step*Math.round(pixels/step);
   const width=encoder?filmWidth:preview?Math.max(800,Math.min(W,native)):Math.max(W,Math.min(3840,native));
   if(width===canvas.width)return;
   heldTitle=false;
@@ -127,6 +130,8 @@ const street=streetFilm(preview && canvas.clientWidth<=960,()=>{
 });
 let scrubbing=false, resumeAfterScrub=false;
 function filmTime(t) {
+  const video=film && realtime && prepared.layers?.movie?.video;
+  if(video)return video.ended?filmDuration:Math.min(filmDuration,video.currentTime*1000);
   return Math.min(filmDuration,elapsed+(playing?Math.max(0,t-started):0));
 }
 // Only signal transport changes. The audio graph belongs to the local
@@ -143,7 +148,7 @@ function playerControls(ms) {
   byId('pause-ending').disabled=!playing;
   byId('stop-ending').disabled=!film;
   const label='0:'+String(Math.floor(ms/1000)).padStart(2,'0');
-  if(!scrubbing) seek.value=String(ms/1000);
+  if(!scrubbing && !projection) seek.value=String(ms/1000);
   seek.disabled=!town;
   const spoken=Math.floor(ms/1000)+'초 / '+filmDuration/1000+'초';
   if(seek.getAttribute('aria-valuetext')!==spoken) seek.setAttribute('aria-valuetext',spoken);
@@ -154,6 +159,11 @@ function stopEnding() {
   if(film){
     const now=performance.now();
     walkOffset=filmWalkStart+filmTime(now)-now;
+  }
+  const video=realtime && prepared.layers?.movie?.video;
+  if(video){
+    video.pause();video.hidden=true;
+    if(video.currentTime)video.currentTime=0;
   }
   playing=false;film=false;heldTitle=false;elapsed=0;scrubbing=false;resumeAfterScrub=false;
   playerControls(0);dirty=true;schedule();
@@ -530,14 +540,17 @@ function closePatches(scene,canvas){
     })
   };
 }
-async function prepareLayers(checkpoint){
+async function prepareLayers(checkpoint,signal){
+  const useMovie=highRes && output.preparation==='movie';
+  const {width,height}=canvas;
+  const report=useMovie?p=>checkpoint(Math.floor(p/10)):checkpoint;
   const lane=motion.matches?null:street.prepare();
   hold=null;
   const depth=clamp(state.gifts/snowLimit),scene=settledFrames(depth);
   const {guests,sales}=state;
   const crowd=motion.matches?null:gatherTown(town,route,walks.poses(sales,performance.now()+walkOffset+800,false));
   const settled=crowd?.(13500,false);
-  const layers=await buildLayers({town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint,
+  const layers=await buildLayers({town,canvas,sorted,guests,sales,limit:purchaseLimit,checkpoint:report,
     settledPlaza:crowd && ((brush,depths,ms)=>{
       const shot=endingShot(ms,town,false);
       const spill=shot.plazaLight*(1-shot.flight);
@@ -551,6 +564,30 @@ async function prepareLayers(checkpoint){
   if(crowd)layers.close=closePatches(scene,canvas);
   prepareSky(canvas.width);
   await lane;
+  if(useMovie){
+    const start=performance.now()+walkOffset;
+    const reduced=motion.matches;
+    try{
+      const {screenFilm}=await import('./screen-film.js?v=1');
+      layers.movie=await screenFilm({
+        width,height,duration:filmDuration,signal,
+        progress:p=>checkpoint(10+Math.floor(.9*p)),
+        async render(target,ms){
+          if(ms>=titleAt)return;
+          if(!reduced)await street.seek(ms);
+          signal.throwIfAborted();
+          drawScene(target,start+ms,ms,true,true,layers,endingShot(ms,town,reduced),start);
+        }
+      });
+    }catch(error){
+      signal.throwIfAborted();
+      console.warn('Using live layers instead',error);
+      layers.fallback=true;
+    }finally{
+      hold=null;
+      if(!signal.aborted)street.reset();
+    }
+  }
   return layers;
 }
 
@@ -675,7 +712,7 @@ function updateCloseUp(c,residents,previous){
     left=Math.min(left,x-16);right=Math.max(right,x+16);
     top=Math.min(top,y-33);bottom=Math.max(bottom,y+12);
   }
-  if(previous?.width===canvas.width){
+  if(previous?.width===c.canvas.width){
     const m=c.getTransform();
     const x=Math.floor(m.a*Math.min(left,previous.left)+m.e);
     const y=Math.floor(m.d*Math.min(top,previous.top)+m.f);
@@ -683,21 +720,25 @@ function updateCloseUp(c,residents,previous){
     const b=Math.ceil(m.d*Math.max(bottom,previous.bottom)+m.f);
     c.resetTransform();c.beginPath();c.rect(x,y,r-x,b-y);c.clip();c.setTransform(m);
   }
-  return {width:canvas.width,left,top,right,bottom};
+  return {width:c.canvas.width,left,top,right,bottom};
 }
 function paint(t,ms=filmTime(t),capture=false) {
   if (playing && ms>=filmDuration) {playing=false;elapsed=filmDuration;}
   if(!capture){playerControls(ms);stage.classList.toggle('in-ending',film);}
   const layers=film && !capture && realtime && prepared.layers;
-  const previous=hold;hold=null;
   if(layers && heldTitle && ms>=titleAt)return;
   if(layers)heldTitle=ms>=titleAt;
   const shot=endingShot(ms,town,motion.matches);
   showCredits(shot.credits,shot.summary);
+  if(layers?.movie)return;
+  drawScene(ctx,t,ms,capture,film,layers,shot,filmWalkStart);
+}
+function drawScene(ctx,t,ms,capture,film,layers,shot,filmWalkStart){
+  const previous=hold;hold=null;
   // Once the horizon is out of frame the sky is opaque. Skip the complete
   // scenery, depth and crowd passes until the film is stopped or scrubbed.
   if(shot.lift===H || (shot.reduced && ms>=24000)){
-    paintSky(shot,null,0);
+    paintSky(ctx,shot,null,0);
     return;
   }
   const lane=film && !shot.reduced && street.frame(ms,playing);
@@ -719,7 +760,7 @@ function paint(t,ms=filmTime(t),capture=false) {
   const settledScene = settledFrames(depth);
   ctx.save();
   frameCamera(ctx,shot,W,H);
-  const close=layers?.close?.width===canvas.width && ms>=10600 && ms<14000?layers.close:null;
+  const close=layers?.close?.width===ctx.canvas.width && ms>=10600 && ms<14000?layers.close:null;
   if(close)hold=updateCloseUp(ctx,residents,previous);
   const guestCount = state.guests;
   // One wave per finale. Excess purchases brighten the eaves and extra
@@ -744,7 +785,7 @@ function paint(t,ms=filmTime(t),capture=false) {
         for(const b of sorted)if(b.index<guestCount)drawEaveWave(ctx,b,finale,ms,shot);
       }
       ctx.restore();
-      paintSky(shot,lane,finale.gold);
+      paintSky(ctx,shot,lane,finale.gold);
       return;
     }
     if(close)close.glow(ctx,'screen');
@@ -760,9 +801,9 @@ function paint(t,ms=filmTime(t),capture=false) {
   if(starStudy)drawStudyCue(ctx,shot,starStudy);
   drawStarKindling(ctx,shot);
   ctx.restore();
-  paintSky(shot,lane,finale?.gold);
+  paintSky(ctx,shot,lane,finale?.gold);
 }
-function paintSky(shot,lane,gold){
+function paintSky(ctx,shot,lane,gold){
   drawSky(ctx,shot);
   if(shot.snow)drawEndingSnow(ctx,shot,W,H,gold);
   if(shot.curtain){
@@ -1004,19 +1045,36 @@ byId('reset').onclick=()=>{
 byId('play-ending').onclick=()=>{
   if(playing || !town) return;
   if(elapsed>=filmDuration){elapsed=0;street.reset();}
-  if(!motion.matches)street.load();
+  const movie=realtime && prepared.layers?.movie;
   beginFilm();playing=true;started=performance.now();
+  if(movie){
+    const {video}=movie;
+    function fallback(error){
+      if(prepared.layers?.movie!==movie || error?.name==='AbortError')return;
+      elapsed=filmTime(performance.now());started=performance.now();
+      movie.dispose();prepared.layers.movie=null;prepared.layers.fallback=true;
+      heldTitle=false;dirty=true;schedule();
+      console.warn('Returning to live playback',error);
+    }
+    if(!elapsed)movie.initialDrops=video.getVideoPlaybackQuality?.().droppedVideoFrames;
+    video.hidden=false;
+    video.onerror=()=>fallback(video.error);
+    if(video.ended)video.currentTime=0;
+    video.play().catch(fallback);
+  }else if(!motion.matches)street.load();
   playerControls(elapsed);dirty=true;schedule();
 };
 byId('pause-ending').onclick=()=>{
   elapsed=filmTime(performance.now());playing=false;
   street.pause();
+  if(realtime)prepared.layers?.movie?.video.pause();
   playerControls(elapsed);dirty=true;schedule();
 };
 byId('stop-ending').onclick=stopEnding;
 function seekTo(seconds) {
   elapsed=Math.max(0,Math.min(filmDuration,seconds*1000));
   started=performance.now();beginFilm();
+  if(realtime && prepared.layers?.movie)prepared.layers.movie.video.currentTime=elapsed/1000;
   if(elapsed>=filmDuration) playing=false;
   playerControls(elapsed);dirty=true;schedule();
 }
@@ -1191,7 +1249,7 @@ async function start(){
   refreshControls(); byId('loading').hidden=true; schedule();
   byId('prepare-ending').disabled=false;
   if(projection){
-    const {assignPlots,wallPlayer}=await import('./wall.js?v=8');
+    const {assignPlots,wallPlayer}=await import('./wall.js?v=9');
     let layoutKey;
     const player=wallPlayer((totals,picks,first,event,round,joins=[],closed=false)=>{
       const key=JSON.stringify([round,totals,picks]);
@@ -1243,6 +1301,17 @@ async function start(){
       refreshControls();dirty=true;schedule();
       if(first && realtime && closed)prepared.restore();
     },realtime?prepared:null);
+    if(highRes && realtime){
+      player.configure=({quality,preparation})=>{
+        if(film || prepared.busy || !['auto','1080p','4k'].includes(quality) ||
+           !['live','movie'].includes(preparation))return false;
+        if(output.quality===quality && output.preparation===preparation)return true;
+        prepared.invalidate('송출 설정이 바뀌었어요. 엔딩을 다시 준비해 주세요.');
+        output={quality,preparation};
+        resizeProjection();
+        return true;
+      };
+    }
     player.treeLights={
       tree:town.tree,star:town.star,topper:images['brass-topper'],
       lamps:town.lamps,
